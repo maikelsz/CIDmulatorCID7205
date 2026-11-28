@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -1490,17 +1490,17 @@ label.check.strong {
                 <h3 class="panel-title">Ayuda</h3>
                 <div class="help">
                     <h3>Qué es esto</h3>
-                    <p>Emulación funcional de la terminal cubana <b>CID-7205</b> (denominación de exportación <b>SM-7213</b>) sobre un Z80. Se ejecutan los dos EPROM originales de 2 KB: el BIOS <code>2716_95.BIN</code> y el generador de caracteres <code>2716_G.BIN</code>. No es una reimplementación de comportamiento: es el firmware real sobre periféricos modelados (8255, 8275, 8279, 8251).</p>
+                    <p>Emulación funcional de la terminal cubana <b>CID-7205</b> (denominación de exportación <b>SM-7213</b>) sobre un Z80. Se ejecutan los dos EPROM originales de 2 KB: el <code>BIOS</code> y el <code>generador de caracteres</code>. No es una reimplementación de comportamiento: es el firmware real sobre periféricos modelados (8255, 8275, 8279, 8251).</p>
 
                     <h3>Historia y hardware</h3>
-                    <p>Terminal de datos cubana · emulación del BIOS original de 2 KB · desarrollo 1981-1982 · lanzamiento 1984. <span class="tag conf">Confirmado</span></p>
-                    <p>ROM <b>2 × 2 KB</b> · Z80 a <b>3,5 MHz</b> · CRTC <b>8275</b> · controlador de teclado <b>8279</b> · UART <b>8251</b> · PIO <b>8255</b>. <span class="tag conf">Confirmado</span> por los rótulos y la foto del interior.</p>
+                    <p>Terminal de datos cubana · desarrollo 1981-1982 · lanzamiento 1984.</p>
+                    <p>ROM <b>2 × 2 KB</b> · Z80 a <b>3,5 MHz</b> · CRTC <b>8275</b> · controlador de teclado <b>8279</b> · UART <b>8251</b> · PIO <b>8255</b>.
 
                     <h3>Distribución del teclado</h3>
-                    <p>Levantada de las fotos <code>teclado1.jpg</code>, <code>teclasdo2.jpg</code> y <code>teclado_reducido_caja.jpg</code>; los documentos solo ayudaron a leer los rótulos difíciles. Las cuatro filas principales tienen 15 teclas y la inferior 8. <span class="tag conf">Confirmado</span></p>
+                    <p>Levantada de las fotos. Las cuatro filas principales tienen 15 teclas y la inferior 8.</p>
                     <table>
                         <tr><th>Fila</th><th>Teclas</th></tr>
-                        <tr><td>1</td><td><kbd>AP 2/ESC</kbd> <kbd>; +</kbd> <kbd>1 !</kbd> <kbd>2 "</kbd> <kbd>3 #</kbd> <kbd>4 ¤</kbd> <kbd>5 %</kbd> <kbd>6 &amp;</kbd> <kbd>7 /</kbd> <kbd>8 (</kbd> <kbd>9 )</kbd> <kbd>0</kbd> <kbd>- =</kbd> <kbd>ВЩ/BS</kbd> <kbd>ПЧ/COPY</kbd></td></tr>
+                        <tr><td>1</td><td><kbd>AP 2/ESC</kbd> <kbd>; +</kbd> <kbd>1 !</kbd> <kbd>2 "</kbd> <kbd>3 #</kbd> <kbd>4 ¤</kbd> <kbd>5 %</kbd> <kbd>6 &amp;</kbd> <kbd>7 /</kbd> <kbd>8 (</kbd> <kbd>9 )</kbd> <kbd>0</kbd> <kbd>- =</kbd> <kbd>ВШ/BS</kbd> <kbd>ПЧ/COPY</kbd></td></tr>
                         <tr><td>2</td><td><kbd>⇥</kbd> <kbd>Й/J</kbd> <kbd>Ц/C</kbd> <kbd>У/U</kbd> <kbd>К/K</kbd> <kbd>Е/E</kbd> <kbd>Н/N</kbd> <kbd>Г/G</kbd> <kbd>Ш/[</kbd> <kbd>Щ/]</kbd> <kbd>З/Z</kbd> <kbd>Х/H</kbd> <kbd>: *</kbd> <kbd>↵</kbd> <kbd>ЗБ/DEL</kbd></td></tr>
                         <tr><td>3</td><td><kbd>УС/CTRL</kbd> <kbd>ЗМК/LOCK</kbd> <kbd>Ф/F</kbd> <kbd>Ы/Y</kbd> <kbd>В/W</kbd> <kbd>А/A</kbd> <kbd>П/P</kbd> <kbd>Р/R</kbd> <kbd>О/O</kbd> <kbd>Л/L</kbd> <kbd>Д/D</kbd> <kbd>Ж/V</kbd> <kbd>Э/\</kbd> <kbd>. &gt;</kbd> <kbd>⇤</kbd></td></tr>
                         <tr><td>4</td><td><kbd>СБТ/SCR</kbd> <kbd>ВР/SHIFT</kbd> <kbd>Я/Q</kbd> <kbd>Ч/^</kbd> <kbd>С/S</kbd> <kbd>М/M</kbd> <kbd>И/I</kbd> <kbd>Т/T</kbd> <kbd>Ь/X</kbd> <kbd>Б/B</kbd> <kbd>Ю/@</kbd> <kbd>, &lt;</kbd> <kbd>/ ?</kbd> <kbd>—</kbd> <kbd>СБР/RESET</kbd></td></tr>
@@ -1519,7 +1519,7 @@ label.check.strong {
                         <tr><td><kbd>PF1</kbd> <kbd>PF2</kbd> <kbd>PF3</kbd></td><td>4-6</td><td><code>ESC P</code>, <code>ESC Q</code>, <code>ESC R</code>; el parser los ignora</td></tr>
                         <tr><td><kbd>Espacio</kbd></td><td>7</td><td><code>20h</code></td></tr>
                         <tr><td><kbd>ПЧ/COPY</kbd></td><td>8</td><td>Print Screen a la impresora</td></tr>
-                        <tr><td><kbd>ВЩ/BS</kbd></td><td>56</td><td><code>08h</code></td></tr>
+                        <tr><td><kbd>ВШ/BS</kbd></td><td>56</td><td><code>08h</code></td></tr>
                         <tr><td><kbd>⇤</kbd></td><td>57</td><td><code>0Ah</code> (LF); asignación hipotética</td></tr>
                         <tr><td><kbd>↵</kbd></td><td>58</td><td><code>0Dh</code></td></tr>
                         <tr><td><kbd>ЗБ/DEL</kbd></td><td>59</td><td><code>7Fh</code></td></tr>
@@ -5959,7 +5959,7 @@ window.CM7213_ROMS = {
             { code: 44, main: "9", sub: ")" },
             { code: 48, main: "0" },
             { code: 52, main: "-", sub: "=" },
-            { code: 56, main: "ВЩ", sub: "BS", w: 1.2, cls: "fn" },
+            { code: 56, main: "ВШ", sub: "BS", w: 1.2, cls: "fn" },
             { code: 8, main: "ПЧ", sub: "COPY", w: 1.8, cls: "fn" }
         ],
         [
