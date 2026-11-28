@@ -55,3 +55,9 @@ Aquí se emula la versión de exportación simplificada, más barata, de la vide
 | Teclado numérico | No en la variante fotografiada | 18 posiciones de expansión vacías y cubiertas; este BIOS no las soporta |
 
 El BIOS es de 2 KB pero queda espacio de otros 2 KB que podían haber sido usados en la versión completa.
+
+## Inicio rápido
+
+No requiere instalación ni dependencias. Basta con abrir el archivo `CID201A.html` en un navegador moderno (Chrome, Firefox, Edge, Safari).
+
+O ir a este vínculo: <https://maikelsz.github.io/CIDmulatorCID201A/CIDmulatorCID201A.html>
