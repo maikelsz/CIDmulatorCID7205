@@ -2,6 +2,9 @@
 
 Es un emulador de la videoterminal cubana CID 7205, desarrollada por el Instituto Central de Investigación Digital entre 1981-82. 
 
+<p align="center"><img width="1280" src="(https://github.com/maikelsz/CIDmulatorCID7205/blob/main/CIDmulatorCID7205.png)" /></p>
+
+
 No es una simulación de comportamiento: ejecuta el BIOS original de 2 KB sobre un núcleo Z80 y emula los periféricos que el firmware usa.
 
 ## 1. La familia de videoterminales cubanas
