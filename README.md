@@ -6,7 +6,7 @@ Es un emulador de la videoterminal cubana CID 7205, desarrollada por el Institut
 
 No es una simulación de comportamiento: ejecuta el BIOS original de 2 KB sobre un núcleo Z80 y emula los periféricos que el firmware usa.
 
-No requiere instalación ni dependencias. Basta con abrir el archivo `CID201A.html` en un navegador moderno (Chrome, Firefox, Edge, Safari).
+No requiere instalación ni dependencias. Basta con abrir el archivo `CIDmulatorCID7205.html` en un navegador moderno (Chrome, Firefox, Edge, Safari).
 
 O ir a este vínculo: <https://maikelsz.github.io/CIDmulatorCID7205/CIDmulatorCID7205web/CIDmulatorCID7205.html>
 
