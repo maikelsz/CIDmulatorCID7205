@@ -23,9 +23,10 @@ Las tres primeras generaciones documentadas son:
 
 | Modelo cubano | Designación de exportación (SUMMCE / SM EVM) | Año | CPU | Pantalla | Memoria | Fuente |
 |---|---|---|---:|---|---|---|
-| CID 702 | SM-7203 | 1978-1979 | 8080 / KR580IK80 | 20×72 | 2 KB | 160, latinos/cirílicos, gráficos 5×7; 7 colores, parpadeo, inversión |
-| CID 7220 | SM-1611 | 1981 | 8080 / KR580IK80 | 24× | 2 KB | 100, latinos/cirílicos 5×7, gráficos 7×9; color opcional; dos regiones |
-| CID 7205 | SM-7213 | 1983 | Z80 / U880 / KR1858VM1 | 24×80 | 2 KB | 112, latinos/cirílicos 5×7, gráficos 7x9; color opcional, parpadeo, inversión |
+| CID 702 | SM-7203 | 1978-1979 | 8080 / KR580IK80 | 20×72 | 2 KB | 160, latinos/cirílicos, seudo-gráficos 5×7; 7 colores, parpadeo, inversión |
+| CID 7220 | SM-1611 | 1981 | 8080 / KR580IK80 | 24×80 | 2 KB | 100, latinos/cirílicos 5×7, seudo-gráficos 7×9; color opcional; dos regiones |
+| CID 7205 | SM-7213 | 1983 | Z80 / U880 / KR1858VM1 | 24×80 | 2 KB | 112, latinos/cirílicos 5×7, seudo-gráficos 7x9 * |
+*datos del modelo simplificado para exportación.
 
 La CID 702 fue el primer terminal de video alfanumérico desarrollado y producido en masa en Cuba. Tres prototipos se construyeron a partir de 1977; en octubre de 1979 (o 1978, según algunas fuentes) superó las pruebas internacionales conjuntas y recibió la denominación SM-7203. Fue el primer producto tecnológico cubano exportado y utilizó controladores Intel 8275 y 8279.
 
