@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -568,27 +568,19 @@ button { cursor: pointer; }
 
 .keyboard.show-codes .key .k-code { opacity: .85; }
 
-.key .k-hold {
-    position: absolute;
-    left: 2px;
-    top: 1px;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: #7a2d24;
-    opacity: 0;
-}
-
-.key.held .k-hold { opacity: 1; }
-
+/* Ctrl y Shift se hunden y se tiñen mientras están retenidos; LOCK
+   conserva el mismo aspecto mientras el bloqueo está activo. */
+.key.held,
 .key.locked {
     background:
         linear-gradient(180deg, #e9d8a6 0%, #d8c184 55%, #bda76d 100%);
     border-color: #8c7640;
+    transform: translateY(2px);
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, .7),
+        inset 0 2px 4px rgba(0, 0, 0, .28),
+        inset 0 1px 0 rgba(255, 255, 255, .3),
         0 0 0 2px rgba(243, 197, 106, .35),
-        0 3px 3px rgba(0, 0, 0, .4);
+        0 1px 2px rgba(0, 0, 0, .4);
 }
 
 .key.flash {
@@ -1490,14 +1482,13 @@ label.check.strong {
                 <h3 class="panel-title">Ayuda</h3>
                 <div class="help">
                     <h3>Qué es esto</h3>
-                    <p>Emulación funcional de la terminal cubana <b>CID-7205</b> (denominación de exportación <b>SM-7213</b>) sobre un Z80. Se ejecutan los dos EPROM originales de 2 KB: el <code>BIOS</code> y el <code>generador de caracteres</code>. No es una reimplementación de comportamiento: es el firmware real sobre periféricos modelados (8255, 8275, 8279, 8251).</p>
-
-                    <h3>Historia y hardware</h3>
-                    <p>Terminal de datos cubana · desarrollo 1981-1982 · lanzamiento 1984.</p>
+                    <p>Emulación funcional de la terminal <b>CID-7205</b> (denominación de exportación <b>SM-7213</b>), desarrollada por el Instituto Centaal de Investigación Digital (ICID), Cuba, entre 1981-1982 y lanzada en 1984.
+					<p>Se emula una versión simplificada y abaratada para exportación, con menos capacidades que el modelo completo oiginal.
                     <p>ROM <b>2 × 2 KB</b> · Z80 a <b>3,5 MHz</b> · CRTC <b>8275</b> · controlador de teclado <b>8279</b> · UART <b>8251</b> · PIO <b>8255</b>.
+					<p>Se ejecutan los dos EPROM originales de 2 KB: el <code>BIOS</code> y el <code> generador de caracteres</code>. </p>
+					<p>No es una reimplementación de comportamiento: es el firmware real sobre periféricos modelados (8255, 8275, 8279, 8251).</p>
 
                     <h3>Distribución del teclado</h3>
-                    <p>Levantada de las fotos. Las cuatro filas principales tienen 15 teclas y la inferior 8.</p>
                     <table>
                         <tr><th>Fila</th><th>Teclas</th></tr>
                         <tr><td>1</td><td><kbd>AP 2/ESC</kbd> <kbd>; +</kbd> <kbd>1 !</kbd> <kbd>2 "</kbd> <kbd>3 #</kbd> <kbd>4 ¤</kbd> <kbd>5 %</kbd> <kbd>6 &amp;</kbd> <kbd>7 /</kbd> <kbd>8 (</kbd> <kbd>9 )</kbd> <kbd>0</kbd> <kbd>- =</kbd> <kbd>ВШ/BS</kbd> <kbd>ПЧ/COPY</kbd></td></tr>
@@ -5782,6 +5773,8 @@ window.CM7213_ROMS = {
     let modEls = {};
     let dbgVals = {};
     let latinCharMap = Object.create(null);
+    let latinKeyMap = Object.create(null);
+    let latinVisualMap = Object.create(null);
     const lastLogLens = { tx: 0, rx: 0, prn: 0, local: 0 };
 
     // El área oscura del teclado debe abrazar las teclas.  La fila más ancha
@@ -6065,6 +6058,106 @@ window.CM7213_ROMS = {
         return note;
     }
 
+    // -----------------------------------------------------------------
+    // Remapeo por carácter de la variante latina
+    // -----------------------------------------------------------------
+    // La tabla 07B6h del BIOS está ordenada por matriz y no coincide con
+    // los rótulos del teclado cirílico dibujado.  Para que la tecla que se
+    // ilumina y el carácter emitido sigan el rótulo, la interfaz elige el
+    // código del BIOS que produce ese carácter.  El núcleo no cambia.
+    function isLabelChar(ch) {
+        return typeof ch === "string" && ch.length === 1 &&
+            ((ch >= " " && ch <= "~") || ch === "¤");
+    }
+
+    function isAsciiLetter(ch) {
+        return typeof ch === "string" && /^[A-Za-z]$/.test(ch);
+    }
+
+    function pairedLatinSymbol(ch) {
+        const pairs = {
+            "[": "{", "]": "}", "\\": "|", "@": "`", "^": "~"
+        };
+        return pairs[ch] || null;
+    }
+
+    function makeLatinEntry(ch, visual, priority) {
+        if (!isLabelChar(ch)) return null;
+        const hit = latinCharMap[ch];
+        if (!hit) return null;
+        return {
+            char: ch,
+            visual: visual,
+            code: hit.code,
+            shift: hit.shift,
+            priority: priority
+        };
+    }
+
+    function buildLatinLabelMaps() {
+        latinKeyMap = Object.create(null);
+        latinVisualMap = Object.create(null);
+
+        function addGlobal(entry) {
+            if (!entry) return;
+            const prev = latinVisualMap[entry.char];
+            if (!prev || entry.priority > prev.priority) {
+                latinVisualMap[entry.char] = entry;
+            }
+        }
+
+        KEY_ROWS.forEach(function (row) {
+            row.forEach(function (spec) {
+                if (spec.code === undefined || spec.action) return;
+                const visual = spec.code;
+                const main = spec.main || "";
+                const sub = spec.sub || "";
+                let base = null;
+                let shifted = null;
+
+                if (isLabelChar(main) && !CYRILLIC_RE.test(main)) {
+                    // Tecla de dígito o signo: el rótulo principal es el
+                    // carácter sin Shift y el secundario el de Shift.
+                    base = makeLatinEntry(main, visual, 2);
+                    if (isLabelChar(sub)) {
+                        shifted = makeLatinEntry(sub, visual, 1);
+                    } else if (base) {
+                        shifted = {
+                            char: base.char, visual: visual, code: base.code,
+                            shift: base.shift, priority: 1
+                        };
+                    }
+                } else if (isAsciiLetter(sub)) {
+                    // Tecla de letra cirílica con transliteración latina.
+                    base = makeLatinEntry(sub.toLowerCase(), visual, 1);
+                    shifted = makeLatinEntry(sub.toUpperCase(), visual, 1);
+                } else if (isLabelChar(sub)) {
+                    // Símbolo secundario de una tecla de letra.
+                    base = makeLatinEntry(sub, visual, 0);
+                    const pair = pairedLatinSymbol(sub);
+                    shifted = pair ? makeLatinEntry(pair, visual, 0) : base;
+                } else if (visual === 55) {
+                    // La tecla — produce _ en la tabla latina; el rótulo no
+                    // coincide, pero es la única asignación posible.
+                    base = makeLatinEntry("_", visual, 0);
+                    shifted = base;
+                }
+
+                if (!base && !shifted) return;
+                latinKeyMap[visual] = {
+                    base: base || shifted,
+                    shifted: shifted || base
+                };
+                addGlobal(base);
+                addGlobal(shifted);
+            });
+        });
+
+        // El generador latino dibuja 24h como ¤; se acepta también $.
+        const cent = latinVisualMap["¤"];
+        if (cent && !latinVisualMap["$"]) latinVisualMap["$"] = cent;
+    }
+
     function makeKey(spec) {
         const b = document.createElement("button");
         b.type = "button";
@@ -6089,7 +6182,6 @@ window.CM7213_ROMS = {
         b.appendChild(main);
         if (labels.sub) b.appendChild(el("span", "k-sub", labels.sub));
         b.appendChild(el("span", "k-code", spec.code !== undefined ? spec.code : ""));
-        b.appendChild(el("span", "k-hold"));
         return b;
     }
 
@@ -6405,13 +6497,24 @@ window.CM7213_ROMS = {
         state.capsLock = !state.capsLock;
         if (vm) vm.setCapsLock(state.capsLock);
         updateKeyLock();
+        // LOCK es una tecla conmutadora: el destello se ve también al
+        // apagarla, cuando la clase locked desaparece de inmediato.
+        pulseElement(modEls.lock);
+    }
+
+    function pulseElement(b, ms) {
+        if (!b) return;
+        b.classList.add("pressed");
+        clearTimeout(b._pulseTimer);
+        b._pulseTimer = setTimeout(function () {
+            b.classList.remove("pressed");
+        }, ms || 120);
     }
 
     function flashKey(code) {
         const b = keyEls[code];
         if (!b) return;
-        b.classList.add("pressed");
-        setTimeout(function () { b.classList.remove("pressed"); }, 90);
+        pulseElement(b, 90);
     }
 
     function sendKey(code, shift, ctrl) {
@@ -6441,15 +6544,37 @@ window.CM7213_ROMS = {
         const action = b.dataset.action;
         if (action) {
             playClick();
-            if (action === "ctrl") { uiCtrl = !uiCtrl; updateModifierVisual(); }
-            else if (action === "shift") { uiShift = !uiShift; updateModifierVisual(); }
-            else if (action === "lock") { toggleCaps(); }
-            else if (action === "reset") { boot(); }
+            if (action === "ctrl") {
+                uiCtrl = !uiCtrl;
+                updateModifierVisual();
+                pulseElement(b);
+            } else if (action === "shift") {
+                uiShift = !uiShift;
+                updateModifierVisual();
+                pulseElement(b);
+            } else if (action === "lock") {
+                toggleCaps();
+            } else if (action === "reset") {
+                boot();
+                pulseElement(b);
+            }
             return;
         }
         const code = Number(b.dataset.code);
         if (!isFinite(code)) return;
-        sendKey(code, uiShift || pcShift, uiCtrl || pcCtrl);
+        let biosCode = code;
+        let biosShift = uiShift || pcShift;
+        if (state.variant === "latin") {
+            const entry = latinKeyMap[code];
+            if (entry) {
+                const pick = biosShift ? entry.shifted : entry.base;
+                if (pick) {
+                    biosCode = pick.code;
+                    biosShift = pick.shift;
+                }
+            }
+        }
+        sendKey(biosCode, biosShift, uiCtrl || pcCtrl);
         flashKey(code);
     }
 
@@ -6472,13 +6597,19 @@ window.CM7213_ROMS = {
         if (isTypingTarget(e.target)) return;
 
         if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
-            if (!e.repeat) playClick();
+            if (!e.repeat) {
+                playClick();
+                pulseElement(modEls.shift, 90);
+            }
             pcShift = true;
             updateModifierVisual();
             return;
         }
         if (e.code === "ControlLeft" || e.code === "ControlRight") {
-            if (!e.repeat) playClick();
+            if (!e.repeat) {
+                playClick();
+                pulseElement(modEls.ctrl, 90);
+            }
             pcCtrl = true;
             updateModifierVisual();
             return;
@@ -6506,30 +6637,52 @@ window.CM7213_ROMS = {
             return;
         }
 
-        // En latino manda el carácter que produce el teclado real: la tabla
-        // 07B6h se indexa por carácter y no por posición física.  Así la
-        // tecla 1 produce 1 aunque el código interno sea el 2.  En cirílico
-        // se conserva la asignación posicional de las fotos.
+        // En latino manda el carácter que produce el teclado real: se busca
+        // la tecla virtual que lleva ese rótulo y se envía el código del
+        // BIOS que lo produce, aunque no sea el código de matriz de esa
+        // tecla.  En cirílico se conserva la asignación posicional de las
+        // fotos.
         let spec = null;
+        let shiftFromMap = false;
         if (state.variant === "latin" && e.key && e.key.length === 1) {
-            const hit = latinCharMap[e.key];
-            if (hit) spec = { code: hit.code, shift: hit.shift };
+            const hit = latinVisualMap[e.key];
+            if (hit) {
+                spec = { visual: hit.visual, code: hit.code, shift: hit.shift };
+                shiftFromMap = true;
+            } else {
+                // Caracteres sin rótulo en el dibujo (por ejemplo '): se
+                // conserva el mapeo histórico por tabla.
+                const fallback = latinCharMap[e.key];
+                if (fallback) {
+                    spec = {
+                        visual: fallback.code,
+                        code: fallback.code,
+                        shift: fallback.shift
+                    };
+                    shiftFromMap = true;
+                }
+            }
         }
         if (!spec) {
             const mapped = PC_KEYMAP[e.code];
             if (mapped === undefined) return;
-            spec = (typeof mapped === "number") ? { code: mapped } : mapped;
+            spec = (typeof mapped === "number") ?
+                { visual: mapped, code: mapped } :
+                { visual: mapped.code, code: mapped.code, shift: mapped.shift };
         }
 
         const ctrl = !!((e.ctrlKey && !altGraph) || pcCtrl);
-        const shift = !!(e.shiftKey || pcShift || spec.shift);
+        // Si el carácter ya está identificado, su entrada fija el Shift que
+        // necesita el BIOS; no se debe volver a aplicar el Shift del PC.
+        const shift = shiftFromMap ? !!spec.shift :
+            !!(e.shiftKey || pcShift || spec.shift);
 
         if (ctrl && BROWSER_RESERVED_CTRL[e.code]) return;
         if (ctrl && e.shiftKey && (e.code === "KeyI" || e.code === "KeyJ" || e.code === "KeyC")) return;
 
         e.preventDefault();
         sendKey(spec.code, shift, ctrl);
-        flashKey(spec.code);
+        flashKey(spec.visual);
     }
 
     function onPcKeyUp(e) {
@@ -7248,6 +7401,7 @@ window.CM7213_ROMS = {
         }
 
         latinCharMap = window.CM7213Core.keyboard.buildLatinKeyMap(rom95);
+        buildLatinLabelMaps();
         buildKeyboard();
         buildQuickCommands();
         buildSpecialKeys();
