@@ -8,7 +8,7 @@ No es una simulación de comportamiento: ejecuta el BIOS original de 2 KB sobre 
 
 No requiere instalación ni dependencias. Basta con abrir el archivo `CID201A.html` en un navegador moderno (Chrome, Firefox, Edge, Safari).
 
-O ir a este vínculo: <https://maikelsz.github.io/CIDmulatorCID201A/CIDmulatorCID7205web/CIDmulatorCID7205.html>
+O ir a este vínculo: <https://maikelsz.github.io/CIDmulatorCID7205/CIDmulatorCID7205web/CIDmulatorCID7205.html>
 
 ## 1. La familia de videoterminales cubanas
 
