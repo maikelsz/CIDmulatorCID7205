@@ -1,0 +1,1542 @@
+; ============================================================================
+; CID/SM-7213 - BIOS 2716_95.BIN - Desensamblado anotado
+; Z80, ROM 2 KB en 0x0000-0x07FF, RAM 2 KB en 0x1000-0x17FF
+; VRAM: 0x1080-0x17FF (24 filas x 80 columnas)
+; Generado a partir del dump; las direcciones son las de la CPU.
+; ============================================================================
+
+; ------------------------- Constantes de E/S -------------------------
+CRTC_DATA      EQU 3Ch
+CRTC_CMD       EQU 3Dh
+UART_DATA      EQU 5Ch
+UART_CTRL      EQU 5Dh
+STATUS         EQU 6Ch
+PRN_DATA       EQU 6Dh
+IO_LATCH       EQU 6Eh
+VID_CTRL       EQU 6Fh
+KBD_DATA       EQU 74h
+KBD_CTRL       EQU 75h
+LOCAL_OUT      EQU 7Bh
+
+; ------------------------- Variables de RAM -------------------------
+ROW_PTR            EQU 1000h
+UNUSED_1018        EQU 1018h
+VID_ROW_IDX        EQU 1019h
+XOFF_SENT          EQU 101Ah
+KB_WR_PTR          EQU 101Bh
+KB_RD_PTR          EQU 101Dh
+UART_HIGHBIT       EQU 101Fh
+CURSOR_ROW         EQU 1020h
+CURSOR_COL         EQU 1021h
+SCROLL_PENDING     EQU 1022h
+ESC_PENDING        EQU 1023h
+CURSOR_TMP         EQU 1024h
+PAGE_MODE          EQU 1025h
+KEY_LATCH          EQU 1026h
+PRINT_FLAG         EQU 1027h
+ROW_DIRTY          EQU 1028h
+XOFF_RCVD          EQU 1029h
+AUX_MODE           EQU 102Ah
+AUTO_PRINT         EQU 102Bh
+UNUSED_102C        EQU 102Ch
+PRINT_TARGET       EQU 102Dh
+GRAPH_MODE         EQU 102Eh
+LOCAL_MODE         EQU 102Fh
+BLINK_TIMER        EQU 1030h
+BLINK_ENABLE       EQU 1031h
+PRINT_SCREEN_REQ   EQU 1032h
+KB_COUNT           EQU 1033h
+KB_BUF             EQU 1034h
+VRAM               EQU 1080h
+
+; ------------------------- Puntos de entrada -------------------------
+RESET                EQU 0000h
+CRTC_INIT            EQU 0013h
+CRTC_BANK_SEL        EQU 001Eh
+CRTC_BANK_SET        EQU 0029h
+IRQ                  EQU 0038h
+INIT_CONT            EQU 0049h
+RAM_PATTERN_TEST     EQU 0057h
+INIT_MEM             EQU 0069h
+KBD_INIT             EQU 007Ah
+UART_INIT            EQU 008Ah
+ROW_TABLE_INIT       EQU 00ABh
+INIT_VARS            EQU 00B8h
+INIT_DONE            EQU 00BEh
+INIT_CURSOR          EQU 00C1h
+SET_CURSOR           EQU 00C5h
+MAIN                 EQU 00D3h
+GET_KEY              EQU 0106h
+LOCAL_TX             EQU 0114h
+CONTROL              EQU 012Eh
+CHECK_ESC            EQU 014Ch
+CTRL_DISPATCH        EQU 0157h
+ESC_OR_CHAR          EQU 0167h
+PUT_CHAR             EQU 019Dh
+PUT_VRAM             EQU 01ACh
+ESC_PENDING          EQU 01BDh
+ESC_LETTER           EQU 01CAh
+ESC_TABLE_LOOKUP     EQU 01E1h
+AUX_ESC              EQU 01F0h
+SET_AUX              EQU 0204h
+KBD_IRQ              EQU 020Dh
+KBD_READ             EQU 0228h
+SPECIAL_KEY          EQU 023Dh
+SPECIAL_SEND         EQU 024Ch
+KBD_NORMAL           EQU 025Fh
+KBD_TABLE            EQU 0274h
+KBD_TABLE_ADD        EQU 0283h
+KBD_MOD              EQU 02AFh
+KBD_SHIFT            EQU 02CBh
+KBD_CTRL             EQU 02E7h
+KBD_SEND             EQU 02E9h
+IRQ_END              EQU 02F2h
+IRQ_BLINK            EQU 030Dh
+IRQ_BLINK_RELOAD     EQU 0314h
+VIDEO_IRQ            EQU 031Dh
+VIDEO_ADDR           EQU 0333h
+VIDEO_FILL           EQU 0342h
+VIDEO_SKIP           EQU 0370h
+VIDEO_DONE           EQU 0398h
+IRQ_RET              EQU 039Eh
+UART_IRQ             EQU 03A4h
+UART_CHECK           EQU 03B6h
+UART_STORE           EQU 03C7h
+UART_PUT             EQU 03E4h
+CURSOR_UP            EQU 03F2h
+CURSOR_DOWN          EQU 03FEh
+CURSOR_LEFT          EQU 040Eh
+ALT_OFF              EQU 0414h
+ALT_ON               EQU 0415h
+HOME                 EQU 041Bh
+CLEAR_TMP            EQU 0421h
+REVERSE_INDEX        EQU 0428h
+ERASE_LINE           EQU 043Ah
+ERASE_EOS            EQU 0440h
+PRINT_LINE           EQU 0446h
+AUX_ON               EQU 044Fh
+CLEAR_ROW            EQU 0456h
+SCROLL_DOWN          EQU 04DFh
+CURSOR_ADDR2         EQU 0500h
+ESC_O                EQU 0518h
+CURSOR_ADDR_ROW      EQU 051Dh
+CURSOR_ADDR_SET      EQU 052Ah
+IDENT                EQU 0543h
+PRINT_SCREEN         EQU 055Ch
+PRINT_LOOP           EQU 0578h
+PRINT_DONE           EQU 0592h
+PRINT_ONE_LINE       EQU 0599h
+PRN_OUT              EQU 05B2h
+PAGE_OFF             EQU 05C0h
+PAGE_OFF2            EQU 05C1h
+CLEAR_SCREEN         EQU 05C7h
+BLINK_OFF            EQU 05CDh
+BLINK_OFF2           EQU 05CEh
+AUTO_OFF             EQU 05D4h
+AUTO_ON              EQU 05D8h
+TAB                  EQU 05E5h
+TAB_STOPS            EQU 0603h
+LINE_FEED            EQU 060Ch
+SET_SCROLL_PENDING   EQU 0625h
+BELL                 EQU 062Bh
+SCROLL_UP            EQU 0635h
+SET_CRTC_CURSOR      EQU 0647h
+GET_CURSOR           EQU 0656h
+ROW_DIRTY_HIT        EQU 0670h
+CLEAR_VARS           EQU 0676h
+RAM_TEST             EQU 0680h
+UART_TX_RAW          EQU 0691h
+UART_TX              EQU 0697h
+BUF_NEXT             EQU 06A4h
+UART_TX_CHK          EQU 06AFh
+KEY3                 EQU 06BEh
+CLEAR_SCREEN2        EQU 06DAh
+ERASE_EOS2           EQU 06E0h
+AUTO_PRINT           EQU 06FEh
+PRINT_CUR_LINE       EQU 0703h
+PRN_READY            EQU 0715h
+PRN_CHECK            EQU 0726h
+RAM_ERROR            EQU 072Eh
+CTRL_TABLE           EQU 0738h
+ESC_TABLE            EQU 0746h
+KB_CYR               EQU 077Ah
+KB_LAT               EQU 07B6h
+UNKNOWN_7F6          EQU 07F6h
+
+
+RESET:
+0000: 31 03 10     LD SP,1003h                       ; Vector de reset. Pila temporal en 0x1003.
+0003: 3E 95        LD A,95h                          ; Inicializa el 8255: palabra de modo 95h (PA entrada, PB salida, PC mixto).
+0005: D3 6F        OUT (VID_CTRL),A
+0007: 3E 03        LD A,03h
+0009: D3 6F        OUT (VID_CTRL),A
+000B: 3E 0D        LD A,0Dh
+000D: D3 6F        OUT (VID_CTRL),A
+000F: 3E 05        LD A,05h
+0011: D3 6F        OUT (VID_CTRL),A
+
+CRTC_INIT:
+0013: AF           XOR A                             ; Inicializa el CRTC: comando 0x00 + 4 parametros.
+0014: D3 3D        OUT (CRTC_CMD),A
+0016: 3E 4F        LD A,4Fh
+0018: D3 3C        OUT (CRTC_DATA),A
+001A: 3E 57        LD A,57h
+001C: D3 3C        OUT (CRTC_DATA),A
+
+CRTC_BANK_SEL:
+001E: DB 6E        IN A,(IO_LATCH)                   ; Bit 3 de IO_LATCH selecciona 0x79/0x7B (juego de caracteres/teclado).
+0020: E6 08        AND 08h
+0022: 3E 79        LD A,79h
+0024: CA 29 00     JP Z,CRTC_BANK_SET
+0027: 3E 7B        LD A,7Bh
+
+CRTC_BANK_SET:
+0029: D3 3C        OUT (CRTC_DATA),A                 ; Envia el parametro seleccionado al CRTC.
+002B: 3E 4A        LD A,4Ah                          ; Parametro 0x4A.
+002D: D3 3C        OUT (CRTC_DATA),A
+002F: 3E E0        LD A,E0h                          ; Comando 0xE0 al CRTC.
+0031: D3 3D        OUT (CRTC_CMD),A
+0033: 3E 23        LD A,23h                          ; Comando 0x23; se completa en INIT_CONT.
+0035: C3 49 00     JP INIT_CONT
+
+IRQ:
+0038: F5           PUSH AF                           ; Vector RST 38 (interrupcion). Salva AF/BC/DE/HL y consulta STATUS.
+0039: C5           PUSH BC
+003A: D5           PUSH DE
+003B: E5           PUSH HL
+003C: DB 6C        IN A,(STATUS)
+003E: 07           RLCA                              ; Bit 7 de STATUS = interrupcion de video.
+003F: DA 1D 03     JP C,VIDEO_IRQ
+0042: 07           RLCA                              ; Bit 6 de STATUS = dato recibido por UART.
+0043: DA A4 03     JP C,UART_IRQ
+0046: C3 0D 02     JP KBD_IRQ                        ; Si no, escaneo de teclado.
+
+INIT_CONT:
+0049: D3 3D        OUT (CRTC_CMD),A                  ; Completa comando 0x23; borra 0x1004-0x17FF con 0xFF.
+004B: 21 04 10     LD HL,1004h
+004E: 36 FF        LD (HL),FFh
+0050: 23           INC HL
+0051: 7C           LD A,H
+0052: FE 18        CP 18h
+0054: C2 4E 00     JP NZ,004Eh
+
+RAM_PATTERN_TEST:
+0057: 01 FF 5A     LD BC,5AFFh                       ; Prueba/limpieza de RAM con patrones 0xFF -> 0x5A -> 0xA5 -> 0x00.
+005A: CD 80 06     CALL RAM_TEST
+005D: 01 5A A5     LD BC,A55Ah
+0060: CD 80 06     CALL RAM_TEST
+0063: 01 A5 00     LD BC,00A5h
+0066: CD 80 06     CALL RAM_TEST
+
+INIT_MEM:
+0069: 31 80 10     LD SP,1080h                       ; Pila definitiva 0x1080; limpia 0x1000-0x1033.
+006C: 21 00 10     LD HL,1000h
+006F: CD 76 06     CALL CLEAR_VARS
+0072: 36 00        LD (HL),00h
+0074: 22 1B 10     LD (KB_WR_PTR),HL
+0077: 22 1D 10     LD (KB_RD_PTR),HL
+
+KBD_INIT:
+007A: 3E 02        LD A,02h                          ; Inicializacion del controlador de teclado (0x75): 02 34 40 E0.
+007C: D3 75        OUT (KBD_CTRL),A
+007E: 3E 34        LD A,34h
+0080: D3 75        OUT (KBD_CTRL),A
+0082: 3E 40        LD A,40h
+0084: D3 75        OUT (KBD_CTRL),A
+0086: 3E E0        LD A,E0h
+0088: D3 75        OUT (KBD_CTRL),A
+
+UART_INIT:
+008A: DB 6C        IN A,(STATUS)                     ; Configura 8251: modo 0x4E/0x5A/0x7A segun STATUS; comando 0x17.
+008C: 0F           RRCA
+008D: D2 9A 00     JP NC,009Ah
+0090: E6 04        AND 04h
+0092: 32 1F 10     LD (UART_HIGHBIT),A
+0095: 3E 4E        LD A,4Eh
+0097: C3 A6 00     JP 00A6h
+009A: E6 04        AND 04h
+009C: C2 A4 00     JP NZ,00A4h
+009F: 3E 5A        LD A,5Ah
+00A1: C3 A6 00     JP 00A6h
+00A4: 3E 7A        LD A,7Ah
+00A6: D3 5D        OUT (UART_CTRL),A
+00A8: 3E 17        LD A,17h
+00AA: D3 5D        OUT (UART_CTRL),A
+00AC: 21 00 10     LD HL,1000h
+00AF: 3E 88        LD A,88h
+00B1: 77           LD (HL),A
+00B2: 2C           INC L
+00B3: C6 05        ADD A,05h
+00B5: C2 B1 00     JP NZ,00B1h
+
+INIT_VARS:
+00B8: 21 20 10     LD HL,1020h                       ; Limpia variables 0x1020-0x1032 y hace flush de la UART.
+00BB: CD 76 06     CALL CLEAR_VARS
+
+INIT_DONE:
+00BE: DB 5C        IN A,(UART_DATA)                  ; Habilita interrupciones.
+00C0: FB           EI
+
+INIT_CURSOR:
+00C1: AF           XOR A                             ; Columna 0 y comando CRTC 0x80 (fijar cursor) + columna/fila.
+00C2: 32 21 10     LD (CURSOR_COL),A
+
+SET_CURSOR:
+00C5: 3E 80        LD A,80h                          ; Comando CRTC 0x80: fija la posicion del cursor.
+00C7: D3 3D        OUT (CRTC_CMD),A
+00C9: 3A 21 10     LD A,(CURSOR_COL)
+00CC: D3 3C        OUT (CRTC_DATA),A
+00CE: 3A 20 10     LD A,(CURSOR_ROW)
+00D1: D3 3C        OUT (CRTC_DATA),A
+
+MAIN:
+00D3: 3A 2F 10     LD A,(LOCAL_MODE)                 ; Bucle principal.
+00D6: A7           AND A
+00D7: C2 EB 00     JP NZ,00EBh
+00DA: 3A 22 10     LD A,(SCROLL_PENDING)             ; Espera mientras SCROLL_PENDING != 0.
+00DD: A7           AND A
+00DE: C2 D3 00     JP NZ,MAIN
+00E1: 21 32 10     LD HL,1032h                       ; Si PRINT_SCREEN_REQ != 0, volcado de pantalla a impresora.
+00E4: 7E           LD A,(HL)
+00E5: 36 00        LD (HL),00h
+00E7: A7           AND A
+00E8: C2 5C 05     JP NZ,PRINT_SCREEN
+00EB: 3A 33 10     LD A,(KB_COUNT)                   ; Procesa el buffer de teclado (llenado por la UART).
+00EE: A7           AND A
+00EF: CA D3 00     JP Z,MAIN
+00F2: FE 0A        CP 0Ah                            ; Si el contador llega a 10, reanuda el flujo con XON (0x11).
+00F4: C2 06 01     JP NZ,GET_KEY
+00F7: 21 1A 10     LD HL,101Ah
+00FA: 7E           LD A,(HL)
+00FB: A7           AND A
+00FC: CA 06 01     JP Z,GET_KEY
+00FF: 36 00        LD (HL),00h
+0101: 0E 11        LD C,11h
+0103: CD 97 06     CALL UART_TX
+
+GET_KEY:
+0106: 2A 1D 10     LD HL,(KB_RD_PTR)                 ; Extrae un caracter del buffer circular 0x1034-0x1066.
+0109: CD A4 06     CALL BUF_NEXT
+010C: 4E           LD C,(HL)
+010D: 22 1D 10     LD (KB_RD_PTR),HL
+0110: 21 33 10     LD HL,1033h
+0113: 35           DEC (HL)
+
+LOCAL_TX:
+0114: 3A 2F 10     LD A,(LOCAL_MODE)                 ; Modo local: envia el caracter a LOCAL_OUT; LF sale del modo.
+0117: A7           AND A
+0118: CA 2E 01     JP Z,CONTROL
+011B: DB 6C        IN A,(STATUS)
+011D: E6 02        AND 02h
+011F: C2 1B 01     JP NZ,011Bh
+0122: 79           LD A,C
+0123: D6 0A        SUB 0Ah
+0125: CA 46 01     JP Z,0146h
+0128: 79           LD A,C
+0129: D3 7B        OUT (LOCAL_OUT),A
+012B: C3 D3 00     JP MAIN
+
+CONTROL:
+012E: 79           LD A,C                            ; Procesa codigos de control.
+012F: D6 07        SUB 07h
+0131: FA D3 00     JP M,MAIN
+0134: D6 07        SUB 07h
+0136: FA 57 01     JP M,CTRL_DISPATCH
+0139: FE 02        CP 02h                            ; 0x10 (DLE) conmuta el modo local si STATUS bit1 = 0.
+013B: C2 4C 01     JP NZ,CHECK_ESC
+013E: DB 6C        IN A,(STATUS)
+0140: E6 02        AND 02h
+0142: C2 D3 00     JP NZ,MAIN
+0145: 2F           CPL
+0146: 32 2F 10     LD (LOCAL_MODE),A
+0149: C3 D3 00     JP MAIN
+
+CHECK_ESC:
+014C: FE 0D        CP 0Dh                            ; 0x1B (ESC) activa ESC_PENDING.
+014E: C2 67 01     JP NZ,ESC_OR_CHAR
+0151: 32 23 10     LD (ESC_PENDING),A
+0154: C3 D3 00     JP MAIN
+
+CTRL_DISPATCH:
+0157: 3A 2A 10     LD A,(AUX_MODE)                   ; Tabla de control para BEL/BS/TAB/LF/VT/FF/CR.
+015A: A7           AND A
+015B: C2 A5 01     JP NZ,01A5h
+015E: 21 38 07     LD HL,0738h                       ; Tabla de control 7-13: BEL,BS,TAB,LF,VT,FF,CR
+0161: 79           LD A,C
+0162: D6 07        SUB 07h
+0164: C3 E4 01     JP 01E4h
+
+ESC_OR_CHAR:
+0167: 21 23 10     LD HL,1023h                       ; Si ESC_PENDING != 0, procesa la letra de la secuencia ESC.
+016A: 7E           LD A,(HL)
+016B: 36 00        LD (HL),00h
+016D: A7           AND A
+016E: C2 BD 01     JP NZ,ESC_PENDING
+0171: 79           LD A,C
+0172: A7           AND A
+0173: F2 7B 01     JP P,017Bh
+0176: E6 7F        AND 7Fh
+0178: C3 9D 01     JP PUT_CHAR
+017B: FE 7F        CP 7Fh
+017D: CA D3 00     JP Z,MAIN
+0180: 3A 2E 10     LD A,(GRAPH_MODE)
+0183: A7           AND A
+0184: 79           LD A,C
+0185: CA 98 01     JP Z,0198h
+0188: FE 5E        CP 5Eh
+018A: FA 9D 01     JP M,PUT_CHAR
+018D: 3E 20        LD A,20h
+018F: CA 9D 01     JP Z,PUT_CHAR
+0192: 79           LD A,C
+0193: D6 5F        SUB 5Fh
+0195: C3 9D 01     JP PUT_CHAR
+0198: FE 20        CP 20h
+019A: FA D3 00     JP M,MAIN
+
+PUT_CHAR:
+019D: 4F           LD C,A                            ; Escritura normal: a impresora si AUX_MODE, si no a VRAM.
+019E: 3A 2A 10     LD A,(AUX_MODE)
+01A1: A7           AND A
+01A2: CA AC 01     JP Z,PUT_VRAM
+01A5: 79           LD A,C
+01A6: CD B2 05     CALL PRN_OUT
+01A9: C3 D3 00     JP MAIN
+
+PUT_VRAM:
+01AC: CD 56 06     CALL GET_CURSOR
+01AF: 71           LD (HL),C
+01B0: 21 21 10     LD HL,1021h
+01B3: 3E 4F        LD A,4Fh
+01B5: BE           CP (HL)
+01B6: CA D3 00     JP Z,MAIN
+01B9: 34           INC (HL)
+01BA: C3 C5 00     JP SET_CURSOR
+
+ESC_PENDING:
+01BD: F5           PUSH AF                           ; ESC_PENDING: 0x0D = ESC recibido; 0xFF = ESC O (cursor).
+01BE: 3A 2A 10     LD A,(AUX_MODE)
+01C1: A7           AND A
+01C2: C2 F0 01     JP NZ,AUX_ESC
+01C5: F1           POP AF
+01C6: 3C           INC A
+01C7: CA 00 05     JP Z,CURSOR_ADDR2
+
+ESC_LETTER:
+01CA: 79           LD A,C                            ; Parser de letras ESC A-Z (tabla 0x0746).
+01CB: D6 41        SUB 41h
+01CD: FA D3 00     JP M,MAIN
+01D0: FE 0C        CP 0Ch
+01D2: FA E1 01     JP M,ESC_TABLE_LOOKUP
+01D5: D6 15        SUB 15h
+01D7: FA D3 00     JP M,MAIN
+01DA: C6 0B        ADD A,0Bh
+01DC: FE 1A        CP 1Ah
+01DE: F2 D3 00     JP P,MAIN
+
+ESC_TABLE_LOOKUP:
+01E1: 21 46 07     LD HL,0746h                       ; Tabla de secuencias ESC A-Z
+01E4: 07           RLCA
+01E5: 5F           LD E,A
+01E6: 16 00        LD D,00h
+01E8: 19           ADD HL,DE
+01E9: 7E           LD A,(HL)
+01EA: 23           INC HL
+01EB: 66           LD H,(HL)
+01EC: 6F           LD L,A
+01ED: 3E 0C        LD A,0Ch
+01EF: E9           JP (HL)
+
+AUX_ESC:
+01F0: F1           POP AF                            ; Modo auxiliar: ESC + caracter a impresora; ESC X sale.
+01F1: 79           LD A,C
+01F2: D6 58        SUB 58h
+01F4: CA 04 02     JP Z,SET_AUX
+01F7: 41           LD B,C
+01F8: 0E 1B        LD C,1Bh
+01FA: CD 97 06     CALL UART_TX
+01FD: 48           LD C,B
+01FE: CD 97 06     CALL UART_TX
+0201: C3 D3 00     JP MAIN
+
+SET_AUX:
+0204: 32 2A 10     LD (AUX_MODE),A                   ; Activa/desactiva AUX_MODE y PRINT_FLAG.
+0207: 32 27 10     LD (PRINT_FLAG),A
+020A: C3 D3 00     JP MAIN
+
+KBD_IRQ:
+020D: 07           RLCA                              ; Interrupcion de teclado: lee 0x75/0x74 y decodifica.
+020E: 21 26 10     LD HL,1026h
+0211: 5E           LD E,(HL)
+0212: 1D           DEC E
+0213: 1C           INC E
+0214: C2 4C 02     JP NZ,SPECIAL_SEND
+0217: D2 F2 02     JP NC,IRQ_END
+021A: DB 75        IN A,(KBD_CTRL)
+021C: E6 07        AND 07h
+021E: C2 28 02     JP NZ,KBD_READ
+0221: 3E C2        LD A,C2h
+0223: D3 75        OUT (KBD_CTRL),A
+0225: C3 F2 02     JP IRQ_END
+
+KBD_READ:
+0228: DB 74        IN A,(KBD_DATA)                   ; Lee el codigo de tecla (6 bits) y los modificadores.
+022A: 57           LD D,A
+022B: E6 3F        AND 3Fh
+022D: 4F           LD C,A
+022E: FE 04        CP 04h
+0230: CA 3D 02     JP Z,SPECIAL_KEY
+0233: FE 05        CP 05h
+0235: CA 3D 02     JP Z,SPECIAL_KEY
+0238: FE 06        CP 06h
+023A: C2 5F 02     JP NZ,KBD_NORMAL
+
+SPECIAL_KEY:
+023D: 5F           LD E,A                            ; Teclas especiales (>=0x3C): envia ESC y guarda el codigo.
+023E: CD AF 06     CALL UART_TX_CHK
+0241: 3E 1B        LD A,1Bh
+0243: D3 5C        OUT (UART_DATA),A
+0245: 21 26 10     LD HL,1026h
+0248: 73           LD (HL),E
+0249: C3 F2 02     JP IRQ_END
+
+SPECIAL_SEND:
+024C: CD AF 06     CALL UART_TX_CHK                  ; Completa la tecla especial: envia el segundo byte por UART.
+024F: 21 B6 07     LD HL,07B6h                       ; Tabla de teclado latino (64 bytes, ASCII)
+0252: 16 00        LD D,00h
+0254: 19           ADD HL,DE
+0255: 7E           LD A,(HL)
+0256: D3 5C        OUT (UART_DATA),A
+0258: AF           XOR A
+0259: 32 26 10     LD (KEY_LATCH),A
+025C: C3 F2 02     JP IRQ_END
+
+KBD_NORMAL:
+025F: FE 3C        CP 3Ch                            ; Teclas normales: 3 = scroll/pagina; 8 = Print Screen.
+0261: F2 3D 02     JP P,SPECIAL_KEY
+0264: FE 03        CP 03h
+0266: CA BE 06     JP Z,KEY3
+0269: FE 08        CP 08h
+026B: C2 74 02     JP NZ,KBD_TABLE
+026E: 32 32 10     LD (PRINT_SCREEN_REQ),A
+0271: C3 F2 02     JP IRQ_END
+
+KBD_TABLE:
+0274: 06 00        LD B,00h                          ; Selecciona tabla Latin (0x07B6) o Cirilica (0x077A) por IO_LATCH bit3.
+0276: DB 6E        IN A,(IO_LATCH)
+0278: E6 08        AND 08h
+027A: 21 B6 07     LD HL,07B6h                       ; Tabla de teclado latino (64 bytes, ASCII)
+027D: CA 83 02     JP Z,KBD_TABLE_ADD
+0280: 21 7A 07     LD HL,077Ah                       ; Tabla de teclado cirilico (60 bytes, KOI-7 N2)
+
+KBD_TABLE_ADD:
+0283: 09           ADD HL,BC
+0284: 7A           LD A,D
+0285: A7           AND A
+0286: 7E           LD A,(HL)
+0287: 4F           LD C,A
+0288: FA E7 02     JP M,KBD_CTRL
+028B: FE 7F        CP 7Fh
+028D: C2 A4 02     JP NZ,02A4h
+0290: 3A 27 10     LD A,(PRINT_FLAG)
+0293: A7           AND A
+0294: CA 19 03     JP Z,0319h
+0297: AF           XOR A
+0298: 32 2A 10     LD (AUX_MODE),A
+029B: 32 2B 10     LD (AUTO_PRINT),A
+029E: 32 27 10     LD (PRINT_FLAG),A
+02A1: C3 F2 02     JP IRQ_END
+02A4: 7E           LD A,(HL)
+02A5: FE 5F        CP 5Fh
+02A7: CA E9 02     JP Z,KBD_SEND
+02AA: FE 21        CP 21h
+02AC: FA E9 02     JP M,KBD_SEND
+
+KBD_MOD:
+02AF: DB 6C        IN A,(STATUS)                     ; Mayusculas/minusculas: Caps Lock (STATUS bit2) y Shift (bit6).
+02B1: E6 04        AND 04h
+02B3: C2 CB 02     JP NZ,KBD_SHIFT
+02B6: DB 6E        IN A,(IO_LATCH)
+02B8: E6 08        AND 08h
+02BA: 0E 7B        LD C,7Bh
+02BC: CA C1 02     JP Z,02C1h
+02BF: 0E 7F        LD C,7Fh
+02C1: 7E           LD A,(HL)
+02C2: FE 40        CP 40h
+02C4: FA CB 02     JP M,KBD_SHIFT
+02C7: B9           CP C
+02C8: FA E2 02     JP M,02E2h
+
+KBD_SHIFT:
+02CB: 7A           LD A,D                            ; Shift: invierte bit4 en digitos/simbolos o bit5 en letras.
+02CC: 07           RLCA
+02CD: 07           RLCA
+02CE: 7E           LD A,(HL)
+02CF: D2 E9 02     JP NC,KBD_SEND
+02D2: E6 40        AND 40h
+02D4: 7E           LD A,(HL)
+02D5: C2 E2 02     JP NZ,02E2h
+02D8: FE 30        CP 30h
+02DA: CA E9 02     JP Z,KBD_SEND
+02DD: EE 10        XOR 10h
+02DF: C3 E9 02     JP KBD_SEND
+02E2: EE 20        XOR 20h
+02E4: C3 E9 02     JP KBD_SEND
+
+KBD_CTRL:
+02E7: E6 1F        AND 1Fh                           ; Ctrl: conserva solo los 5 bits bajos (codigo de control).
+
+KBD_SEND:
+02E9: E6 7F        AND 7Fh                           ; Envia el caracter traducido a la UART.
+02EB: 4F           LD C,A
+02EC: CD AF 06     CALL UART_TX_CHK
+02EF: CD 97 06     CALL UART_TX
+
+IRQ_END:
+02F2: AF           XOR A                             ; Fin de interrupcion; resetea VID_ROW_IDX y gestiona blink/bell.
+02F3: 32 19 10     LD (VID_ROW_IDX),A
+02F6: DB 3D        IN A,(CRTC_CMD)
+02F8: 21 30 10     LD HL,1030h
+02FB: 7E           LD A,(HL)
+02FC: A7           AND A
+02FD: FA 0D 03     JP M,IRQ_BLINK
+0300: 35           DEC (HL)
+0301: C2 9E 03     JP NZ,IRQ_RET
+0304: DB 6E        IN A,(IO_LATCH)
+0306: EE 80        XOR 80h
+0308: D3 6E        OUT (IO_LATCH),A
+030A: FA 14 03     JP M,IRQ_BLINK_RELOAD
+
+IRQ_BLINK:
+030D: 3A 31 10     LD A,(BLINK_ENABLE)               ; Si BLINK_ENABLE = 0, no recarga el temporizador.
+0310: A7           AND A
+0311: CA 9E 03     JP Z,IRQ_RET
+
+IRQ_BLINK_RELOAD:
+0314: 36 08        LD (HL),08h
+0316: C3 9E 03     JP IRQ_RET
+0319: 7E           LD A,(HL)
+031A: C3 E9 02     JP KBD_SEND
+
+VIDEO_IRQ:
+031D: 21 00 00     LD HL,0000h                       ; Interrupcion de video: borra una fila de VRAM usando la pila.
+0320: 39           ADD HL,SP
+0321: EB           EX DE,HL
+0322: 21 19 10     LD HL,1019h
+0325: 7E           LD A,(HL)
+0326: 34           INC (HL)
+0327: 6F           LD L,A
+0328: 7E           LD A,(HL)
+0329: B7           OR A
+032A: F2 33 03     JP P,VIDEO_ADDR
+032D: E6 7F        AND 7Fh
+032F: 77           LD (HL),A
+0330: C6 05        ADD A,05h
+0332: BF           CP A
+
+VIDEO_ADDR:
+0333: 26 01        LD H,01h                          ; Calcula la direccion de la fila (0x1000 + A*16).
+0335: 6F           LD L,A
+0336: 29           ADD HL,HL
+0337: 29           ADD HL,HL
+0338: 29           ADD HL,HL
+0339: 29           ADD HL,HL
+033A: F9           LD SP,HL
+033B: 3E 09        LD A,09h
+033D: D3 6F        OUT (VID_CTRL),A
+033F: C2 70 03     JP NZ,VIDEO_SKIP
+
+VIDEO_FILL:
+0342: 21 20 20     LD HL,2020h                       ; Rellena 80 bytes con 0x2020 (espacios) mediante 40 PUSH HL.
+0345: E5           PUSH HL
+0346: E5           PUSH HL
+0347: E5           PUSH HL
+0348: E5           PUSH HL
+0349: E5           PUSH HL
+034A: E5           PUSH HL
+034B: E5           PUSH HL
+034C: E5           PUSH HL
+034D: E5           PUSH HL
+034E: E5           PUSH HL
+034F: E5           PUSH HL
+0350: E5           PUSH HL
+0351: E5           PUSH HL
+0352: E5           PUSH HL
+0353: E5           PUSH HL
+0354: E5           PUSH HL
+0355: E5           PUSH HL
+0356: E5           PUSH HL
+0357: E5           PUSH HL
+0358: E5           PUSH HL
+0359: E5           PUSH HL
+035A: E5           PUSH HL
+035B: E5           PUSH HL
+035C: E5           PUSH HL
+035D: E5           PUSH HL
+035E: E5           PUSH HL
+035F: E5           PUSH HL
+0360: E5           PUSH HL
+0361: E5           PUSH HL
+0362: E5           PUSH HL
+0363: E5           PUSH HL
+0364: E5           PUSH HL
+0365: E5           PUSH HL
+0366: E5           PUSH HL
+0367: E5           PUSH HL
+0368: E5           PUSH HL
+0369: E5           PUSH HL
+036A: E5           PUSH HL
+036B: E5           PUSH HL
+036C: E5           PUSH HL
+036D: C3 98 03     JP VIDEO_DONE
+
+VIDEO_SKIP:
+0370: E1           POP HL                            ; Fila no sucia: descarta los 40 PUSH con POP HL (Z=0 desde OR A).
+0371: E1           POP HL
+0372: E1           POP HL
+0373: E1           POP HL
+0374: E1           POP HL
+0375: E1           POP HL
+0376: E1           POP HL
+0377: E1           POP HL
+0378: E1           POP HL
+0379: E1           POP HL
+037A: E1           POP HL
+037B: E1           POP HL
+037C: E1           POP HL
+037D: E1           POP HL
+037E: E1           POP HL
+037F: E1           POP HL
+0380: E1           POP HL
+0381: E1           POP HL
+0382: E1           POP HL
+0383: E1           POP HL
+0384: E1           POP HL
+0385: E1           POP HL
+0386: E1           POP HL
+0387: E1           POP HL
+0388: E1           POP HL
+0389: E1           POP HL
+038A: E1           POP HL
+038B: E1           POP HL
+038C: E1           POP HL
+038D: E1           POP HL
+038E: E1           POP HL
+038F: E1           POP HL
+0390: E1           POP HL
+0391: E1           POP HL
+0392: E1           POP HL
+0393: E1           POP HL
+0394: E1           POP HL
+0395: E1           POP HL
+0396: E1           POP HL
+0397: E1           POP HL
+
+VIDEO_DONE:
+0398: 3E 08        LD A,08h                          ; Restaura SP y el latch de video.
+039A: D3 6F        OUT (VID_CTRL),A
+039C: EB           EX DE,HL
+039D: F9           LD SP,HL
+
+IRQ_RET:
+039E: E1           POP HL                            ; Restaura registros y retorna de la interrupcion.
+039F: D1           POP DE
+03A0: C1           POP BC
+03A1: F1           POP AF
+03A2: FB           EI
+03A3: C9           RET
+
+UART_IRQ:
+03A4: DB 5C        IN A,(UART_DATA)                  ; Recepcion UART: lee dato, comprueba errores y XON/XOFF.
+03A6: E6 7F        AND 7Fh
+03A8: 5F           LD E,A
+03A9: DB 5D        IN A,(UART_CTRL)
+03AB: E6 30        AND 30h
+03AD: CA B6 03     JP Z,UART_CHECK
+03B0: 3E 17        LD A,17h
+03B2: D3 5D        OUT (UART_CTRL),A
+03B4: 1E FF        LD E,FFh
+
+UART_CHECK:
+03B6: 7B           LD A,E                            ; 0x11 = XON; 0x13 = XOFF.
+03B7: D6 11        SUB 11h
+03B9: C2 C2 03     JP NZ,03C2h
+03BC: 32 29 10     LD (XOFF_RCVD),A
+03BF: C3 9E 03     JP IRQ_RET
+03C2: FE 02        CP 02h
+03C4: CA BC 03     JP Z,03BCh
+
+UART_STORE:
+03C7: 21 33 10     LD HL,1033h                       ; Inserta el caracter en el buffer circular.
+03CA: 7E           LD A,(HL)
+03CB: FE 33        CP 33h
+03CD: D2 9E 03     JP NC,IRQ_RET
+03D0: FE 2C        CP 2Ch
+03D2: DA E4 03     JP C,UART_PUT
+03D5: 3A 1A 10     LD A,(XOFF_SENT)
+03D8: A7           AND A
+03D9: C2 E4 03     JP NZ,UART_PUT
+03DC: 0E 13        LD C,13h
+03DE: CD 97 06     CALL UART_TX
+03E1: 32 1A 10     LD (XOFF_SENT),A
+
+UART_PUT:
+03E4: 34           INC (HL)                          ; Si el buffer llega a 44 (0x2C), envia XOFF al host.
+03E5: 2A 1B 10     LD HL,(KB_WR_PTR)
+03E8: CD A4 06     CALL BUF_NEXT
+03EB: 73           LD (HL),E
+03EC: 22 1B 10     LD (KB_WR_PTR),HL
+03EF: C3 9E 03     JP IRQ_RET
+
+CURSOR_UP:
+03F2: 21 20 10     LD HL,1020h                       ; Cursor arriba (fila--).
+03F5: AF           XOR A
+03F6: BE           CP (HL)
+03F7: CA D3 00     JP Z,MAIN
+03FA: 35           DEC (HL)
+03FB: C3 C5 00     JP SET_CURSOR
+
+CURSOR_DOWN:
+03FE: 21 20 10     LD HL,1020h                       ; Cursor abajo (fila++); en la ultima fila no hace nada (el scroll lo hace LF).
+0401: 3E 17        LD A,17h
+0403: BE           CP (HL)
+0404: CA D3 00     JP Z,MAIN
+0407: CD FE 06     CALL AUTO_PRINT
+040A: 34           INC (HL)
+040B: C3 C5 00     JP SET_CURSOR
+
+CURSOR_LEFT:
+040E: 21 21 10     LD HL,1021h                       ; Cursor izquierda (columna--).
+0411: C3 F5 03     JP 03F5h
+
+ALT_OFF:
+0414: AF           XOR A                             ; Desactiva el modo grafico/alternativo (GRAPH_MODE=0).
+
+ALT_ON:
+0415: 32 2E 10     LD (GRAPH_MODE),A                 ; Activa el modo grafico/alternativo (GRAPH_MODE=A).
+0418: C3 D3 00     JP MAIN
+
+HOME:
+041B: 21 00 00     LD HL,0000h                       ; Home: fila=0, columna=0.
+041E: 22 20 10     LD (CURSOR_ROW),HL
+
+CLEAR_TMP:
+0421: AF           XOR A                             ; Cancela la direccion de cursor pendiente.
+0422: 32 24 10     LD (CURSOR_TMP),A
+0425: C3 C5 00     JP SET_CURSOR
+
+REVERSE_INDEX:
+0428: 21 20 10     LD HL,1020h                       ; Reverse index: cursor arriba; si esta en fila 0, inserta linea.
+042B: 7E           LD A,(HL)
+042C: A7           AND A
+042D: C2 FA 03     JP NZ,03FAh
+0430: 2A 20 10     LD HL,(CURSOR_ROW)
+0433: E5           PUSH HL
+0434: CD DF 04     CALL SCROLL_DOWN
+0437: C3 95 05     JP 0595h
+
+ERASE_LINE:
+043A: CD 56 04     CALL CLEAR_ROW                    ; Borra la linea actual desde el cursor.
+043D: C3 D3 00     JP MAIN
+
+ERASE_EOS:
+0440: CD E0 06     CALL ERASE_EOS2                   ; Borra desde el cursor hasta el final de la pantalla.
+0443: C3 D3 00     JP MAIN
+
+PRINT_LINE:
+0446: CD 26 07     CALL PRN_CHECK                    ; Imprime la linea actual en la impresora.
+0449: CD 03 07     CALL PRINT_CUR_LINE
+044C: C3 D3 00     JP MAIN
+
+AUX_ON:
+044F: CD 26 07     CALL PRN_CHECK                    ; Activa el modo auxiliar (teclado -> impresora).
+0452: 2F           CPL
+0453: C3 04 02     JP SET_AUX
+
+CLEAR_ROW:
+0456: 26 10        LD H,10h                          ; Rellena con espacios desde el cursor (o toda la fila si esta sucia).
+0458: 3A 20 10     LD A,(CURSOR_ROW)
+045B: 6F           LD L,A
+045C: 7E           LD A,(HL)
+045D: E6 7F        AND 7Fh
+045F: 77           LD (HL),A
+0460: 6F           LD L,A
+0461: 26 01        LD H,01h
+0463: 29           ADD HL,HL
+0464: 29           ADD HL,HL
+0465: 29           ADD HL,HL
+0466: 29           ADD HL,HL
+0467: C5           PUSH BC
+0468: E5           PUSH HL
+0469: 3A 21 10     LD A,(CURSOR_COL)
+046C: 5F           LD E,A
+046D: 16 00        LD D,00h
+046F: 19           ADD HL,DE
+0470: 3A 28 10     LD A,(ROW_DIRTY)
+0473: A7           AND A
+0474: CA 7F 04     JP Z,047Fh
+0477: D1           POP DE
+0478: E5           PUSH HL
+0479: EB           EX DE,HL
+047A: 1E 00        LD E,00h
+047C: C3 8B 04     JP 048Bh
+047F: C1           POP BC
+0480: 3A 21 10     LD A,(CURSOR_COL)
+0483: 0F           RRCA
+0484: D2 8B 04     JP NC,048Bh
+0487: 36 20        LD (HL),20h
+0489: 23           INC HL
+048A: 1C           INC E
+048B: 3E 50        LD A,50h
+048D: 93           SUB E
+048E: 4F           LD C,A
+048F: 06 00        LD B,00h
+0491: 09           ADD HL,BC
+0492: 7B           LD A,E
+0493: 0F           RRCA
+0494: 59           LD E,C
+0495: 4F           LD C,A
+0496: 7B           LD A,E
+0497: EB           EX DE,HL
+0498: 21 00 00     LD HL,0000h
+049B: 39           ADD HL,SP
+049C: EB           EX DE,HL
+049D: F3           DI
+049E: F9           LD SP,HL
+049F: 21 A7 04     LD HL,04A7h
+04A2: 09           ADD HL,BC
+04A3: 01 20 20     LD BC,2020h
+04A6: E9           JP (HL)
+04A7: C5           PUSH BC
+04A8: C5           PUSH BC
+04A9: C5           PUSH BC
+04AA: C5           PUSH BC
+04AB: C5           PUSH BC
+04AC: C5           PUSH BC
+04AD: C5           PUSH BC
+04AE: C5           PUSH BC
+04AF: C5           PUSH BC
+04B0: C5           PUSH BC
+04B1: C5           PUSH BC
+04B2: C5           PUSH BC
+04B3: C5           PUSH BC
+04B4: C5           PUSH BC
+04B5: C5           PUSH BC
+04B6: C5           PUSH BC
+04B7: C5           PUSH BC
+04B8: C5           PUSH BC
+04B9: C5           PUSH BC
+04BA: C5           PUSH BC
+04BB: C5           PUSH BC
+04BC: C5           PUSH BC
+04BD: C5           PUSH BC
+04BE: C5           PUSH BC
+04BF: C5           PUSH BC
+04C0: C5           PUSH BC
+04C1: C5           PUSH BC
+04C2: C5           PUSH BC
+04C3: C5           PUSH BC
+04C4: C5           PUSH BC
+04C5: C5           PUSH BC
+04C6: C5           PUSH BC
+04C7: C5           PUSH BC
+04C8: C5           PUSH BC
+04C9: C5           PUSH BC
+04CA: C5           PUSH BC
+04CB: C5           PUSH BC
+04CC: C5           PUSH BC
+04CD: C5           PUSH BC
+04CE: C5           PUSH BC
+04CF: EB           EX DE,HL
+04D0: F9           LD SP,HL
+04D1: 21 28 10     LD HL,1028h
+04D4: 7E           LD A,(HL)
+04D5: A7           AND A
+04D6: CA DC 04     JP Z,04DCh
+04D9: 36 00        LD (HL),00h
+04DB: E1           POP HL
+04DC: C1           POP BC
+04DD: FB           EI
+04DE: C9           RET
+
+SCROLL_DOWN:
+04DF: 26 10        LD H,10h                          ; Scroll down / insert line: desplaza los punteros de fila.
+04E1: 3E 17        LD A,17h
+04E3: 6F           LD L,A
+04E4: 3A 20 10     LD A,(CURSOR_ROW)
+04E7: BD           CP L
+04E8: F0           RET P
+04E9: 4D           LD C,L
+04EA: 7E           LD A,(HL)
+04EB: F6 80        OR 80h
+04ED: 47           LD B,A
+04EE: 3A 20 10     LD A,(CURSOR_ROW)
+04F1: B9           CP C
+04F2: CA FE 04     JP Z,04FEh
+04F5: 2B           DEC HL
+04F6: 56           LD D,(HL)
+04F7: 23           INC HL
+04F8: 72           LD (HL),D
+04F9: 2B           DEC HL
+04FA: 0D           DEC C
+04FB: C3 F1 04     JP 04F1h
+04FE: 70           LD (HL),B
+04FF: C9           RET
+
+CURSOR_ADDR2:
+0500: 79           LD A,C                            ; Segundo parametro de ESC O: fija fila/columna.
+0501: FE 20        CP 20h
+0503: DA 21 04     JP C,CLEAR_TMP
+0506: 3A 24 10     LD A,(CURSOR_TMP)
+0509: A7           AND A
+050A: C2 1D 05     JP NZ,CURSOR_ADDR_ROW
+050D: 79           LD A,C
+050E: FE 38        CP 38h
+0510: DA 15 05     JP C,0515h
+0513: 3E 37        LD A,37h
+0515: 32 24 10     LD (CURSOR_TMP),A
+
+ESC_O:
+0518: 3E FF        LD A,FFh                          ; ESC O: prepara la direccion de cursor.
+051A: C3 51 01     JP 0151h
+
+CURSOR_ADDR_ROW:
+051D: D6 20        SUB 20h
+051F: 47           LD B,A
+0520: 79           LD A,C
+0521: D6 20        SUB 20h
+0523: FE 50        CP 50h
+0525: DA 2A 05     JP C,CURSOR_ADDR_SET
+0528: 3E 4F        LD A,4Fh
+
+CURSOR_ADDR_SET:
+052A: 67           LD H,A
+052B: 68           LD L,B
+052C: 3A 2B 10     LD A,(AUTO_PRINT)
+052F: A7           AND A
+0530: CA 1E 04     JP Z,041Eh
+0533: 3A 20 10     LD A,(CURSOR_ROW)
+0536: BD           CP L
+0537: F2 1E 04     JP P,041Eh
+053A: 7D           LD A,L
+053B: 3D           DEC A
+053C: 32 2D 10     LD (PRINT_TARGET),A
+053F: E5           PUSH HL
+0540: C3 78 05     JP PRINT_LOOP
+
+IDENT:
+0543: 0E 1B        LD C,1Bh                          ; Responde a la identificacion: ESC / K o ESC / L.
+0545: CD 91 06     CALL UART_TX_RAW
+0548: 0E 2F        LD C,2Fh
+054A: CD 91 06     CALL UART_TX_RAW
+054D: 0E 4B        LD C,4Bh
+054F: CD 15 07     CALL PRN_READY
+0552: D2 56 05     JP NC,0556h
+0555: 0C           INC C
+0556: CD 91 06     CALL UART_TX_RAW
+0559: C3 D3 00     JP MAIN
+
+PRINT_SCREEN:
+055C: CD 26 07     CALL PRN_CHECK                    ; Volcado de pantalla a impresora (Print Screen).
+055F: 2A 20 10     LD HL,(CURSOR_ROW)
+0562: 3E 17        LD A,17h
+0564: 32 2D 10     LD (PRINT_TARGET),A
+0567: E5           PUSH HL
+0568: 21 27 10     LD HL,1027h
+056B: 36 FF        LD (HL),FFh
+056D: AF           XOR A
+056E: 32 20 10     LD (CURSOR_ROW),A
+0571: AF           XOR A
+0572: 32 21 10     LD (CURSOR_COL),A
+0575: CD 47 06     CALL SET_CRTC_CURSOR
+
+PRINT_LOOP:
+0578: CD 99 05     CALL PRINT_ONE_LINE               ; Bucle de impresion linea a linea.
+057B: 2B           DEC HL
+057C: 3A 2D 10     LD A,(PRINT_TARGET)
+057F: 96           SUB (HL)
+0580: CA 92 05     JP Z,PRINT_DONE
+0583: 34           INC (HL)
+0584: 3A 27 10     LD A,(PRINT_FLAG)
+0587: A7           AND A
+0588: C2 71 05     JP NZ,0571h
+058B: E1           POP HL
+058C: 31 80 10     LD SP,1080h
+058F: C3 1E 04     JP 041Eh
+
+PRINT_DONE:
+0592: 32 27 10     LD (PRINT_FLAG),A
+0595: E1           POP HL
+0596: C3 1E 04     JP 041Eh
+
+PRINT_ONE_LINE:
+0599: CD 56 06     CALL GET_CURSOR                   ; Imprime una linea completa (80 columnas) y envia LF.
+059C: 7E           LD A,(HL)
+059D: CD B2 05     CALL PRN_OUT
+05A0: EB           EX DE,HL
+05A1: 21 21 10     LD HL,1021h
+05A4: 7E           LD A,(HL)
+05A5: FE 4F        CP 4Fh
+05A7: CA B0 05     JP Z,05B0h
+05AA: 34           INC (HL)
+05AB: EB           EX DE,HL
+05AC: 23           INC HL
+05AD: C3 9C 05     JP 059Ch
+05B0: 3E 0A        LD A,0Ah
+
+PRN_OUT:
+05B2: E6 7F        AND 7Fh                           ; Salida a impresora: espera IO_LATCH bit0 = 1 (/OBF inactivo) y escribe PRN_DATA.
+05B4: 47           LD B,A
+05B5: DB 6E        IN A,(IO_LATCH)
+05B7: 0F           RRCA
+05B8: D2 B5 05     JP NC,05B5h
+05BB: 78           LD A,B
+05BC: 00           NOP
+05BD: D3 6D        OUT (PRN_DATA),A
+05BF: C9           RET
+
+PAGE_OFF:
+05C0: AF           XOR A                             ; Desactiva PAGE_MODE (modo pagina/sin scroll).
+
+PAGE_OFF2:
+05C1: 32 25 10     LD (PAGE_MODE),A
+05C4: C3 D3 00     JP MAIN
+
+CLEAR_SCREEN:
+05C7: CD DA 06     CALL CLEAR_SCREEN2                ; Borra la pantalla y vuelve a home.
+05CA: C3 1B 04     JP HOME
+
+BLINK_OFF:
+05CD: AF           XOR A                             ; Desactiva BLINK_ENABLE.
+
+BLINK_OFF2:
+05CE: 32 31 10     LD (BLINK_ENABLE),A
+05D1: C3 D3 00     JP MAIN
+
+AUTO_OFF:
+05D4: AF           XOR A                             ; Desactiva AUTO_PRINT (impresion al hacer scroll).
+05D5: C3 DC 05     JP 05DCh
+
+AUTO_ON:
+05D8: CD 26 07     CALL PRN_CHECK                    ; Activa AUTO_PRINT.
+05DB: 2F           CPL
+05DC: 32 2B 10     LD (AUTO_PRINT),A
+05DF: 32 27 10     LD (PRINT_FLAG),A
+05E2: C3 D3 00     JP MAIN
+
+TAB:
+05E5: 21 03 06     LD HL,0603h                       ; Tabulador: busca el siguiente tab stop (0x08,0x10,...,0x48). Tab stops: 08,10,18,20,28,30,38,40,48
+05E8: 06 09        LD B,09h
+05EA: 3A 21 10     LD A,(CURSOR_COL)
+05ED: BE           CP (HL)
+05EE: FA FF 05     JP M,05FFh
+05F1: 23           INC HL
+05F2: 05           DEC B
+05F3: C2 ED 05     JP NZ,05EDh
+05F6: FE 4F        CP 4Fh
+05F8: CA D3 00     JP Z,MAIN
+05FB: 3C           INC A
+05FC: C3 C2 00     JP 00C2h
+05FF: 7E           LD A,(HL)
+0600: C3 C2 00     JP 00C2h
+
+TAB_STOPS:
+0603: 08           EX AF,AF'
+0604: 10 18        DJNZ 061Eh
+0606: 20 28        JR NZ 0630h
+0608: 30 38        JR NC 0642h
+060A: 40           LD B,B
+060B: 48           LD C,B
+
+LINE_FEED:
+060C: 21 20 10     LD HL,1020h                       ; Line feed: baja una fila; si esta en la ultima, scroll o page mode.
+060F: 7E           LD A,(HL)
+0610: FE 17        CP 17h
+0612: C2 07 04     JP NZ,0407h
+0615: 3A 25 10     LD A,(PAGE_MODE)
+0618: A7           AND A
+0619: C2 25 06     JP NZ,SET_SCROLL_PENDING
+061C: CD FE 06     CALL AUTO_PRINT
+061F: CD 35 06     CALL SCROLL_UP
+0622: C3 C5 00     JP SET_CURSOR
+
+SET_SCROLL_PENDING:
+0625: 32 22 10     LD (SCROLL_PENDING),A
+0628: C3 D3 00     JP MAIN
+
+BELL:
+062B: 3E 0F        LD A,0Fh                          ; Bell: pulso en VID_CTRL y temporizador BLINK_TIMER.
+062D: D3 6F        OUT (VID_CTRL),A
+062F: 32 30 10     LD (BLINK_TIMER),A
+0632: C3 D3 00     JP MAIN
+
+SCROLL_UP:
+0635: 16 17        LD D,17h                          ; Scroll up: desplaza los punteros de fila y marca la ultima como sucia.
+0637: 21 00 10     LD HL,1000h
+063A: 7E           LD A,(HL)
+063B: 2C           INC L
+063C: 5E           LD E,(HL)
+063D: 2D           DEC L
+063E: 73           LD (HL),E
+063F: 2C           INC L
+0640: 15           DEC D
+0641: C2 3B 06     JP NZ,063Bh
+0644: F6 80        OR 80h
+0646: 77           LD (HL),A
+
+SET_CRTC_CURSOR:
+0647: 3E 80        LD A,80h                          ; Envia al CRTC la posicion del cursor (comando 0x80).
+0649: D3 3D        OUT (CRTC_CMD),A
+064B: 3A 21 10     LD A,(CURSOR_COL)
+064E: D3 3C        OUT (CRTC_DATA),A
+0650: 3A 20 10     LD A,(CURSOR_ROW)
+0653: D3 3C        OUT (CRTC_DATA),A
+0655: C9           RET
+
+GET_CURSOR:
+0656: 26 10        LD H,10h                          ; Devuelve en HL la direccion VRAM del cursor.
+0658: 3A 20 10     LD A,(CURSOR_ROW)
+065B: 6F           LD L,A
+065C: 7E           LD A,(HL)
+065D: A7           AND A
+065E: FA 70 06     JP M,ROW_DIRTY_HIT
+0661: 6F           LD L,A
+0662: 26 01        LD H,01h
+0664: 29           ADD HL,HL
+0665: 29           ADD HL,HL
+0666: 29           ADD HL,HL
+0667: 29           ADD HL,HL
+0668: 3A 21 10     LD A,(CURSOR_COL)
+066B: 5F           LD E,A
+066C: 16 00        LD D,00h
+066E: 19           ADD HL,DE
+066F: C9           RET
+
+ROW_DIRTY_HIT:
+0670: 32 28 10     LD (ROW_DIRTY),A                  ; Fila sucia: guarda el puntero en ROW_DIRTY y salta a CLEAR_ROW.
+0673: C3 5D 04     JP 045Dh
+
+CLEAR_VARS:
+0676: 36 00        LD (HL),00h                       ; Limpia 0x1000-0x1032 (usado en init y reset).
+0678: 2C           INC L
+0679: 3E 33        LD A,33h
+067B: BD           CP L
+067C: C2 76 06     JP NZ,CLEAR_VARS
+067F: C9           RET
+
+RAM_TEST:
+0680: 21 04 10     LD HL,1004h                       ; Prueba de RAM: sustituye el patron C por B en 0x1004-0x17FF.
+0683: 7E           LD A,(HL)
+0684: B9           CP C
+0685: C2 2E 07     JP NZ,RAM_ERROR
+0688: 70           LD (HL),B
+0689: 23           INC HL
+068A: 7C           LD A,H
+068B: D6 18        SUB 18h
+068D: C2 83 06     JP NZ,0683h
+0690: C9           RET
+
+UART_TX_RAW:
+0691: DB 5D        IN A,(UART_CTRL)                  ; Envia C a la UART esperando TxRDY.
+0693: 0F           RRCA
+0694: D2 91 06     JP NC,UART_TX_RAW
+
+UART_TX:
+0697: 3A 1F 10     LD A,(UART_HIGHBIT)               ; Envia C a la UART; si UART_HIGHBIT == 0, fuerza bit7=1 (marca).
+069A: A7           AND A
+069B: 79           LD A,C
+069C: C2 A1 06     JP NZ,06A1h
+069F: F6 80        OR 80h
+06A1: D3 5C        OUT (UART_DATA),A
+06A3: C9           RET
+
+BUF_NEXT:
+06A4: 3E 67        LD A,67h                          ; Incrementa el puntero del buffer; si L=0x67, vuelve a 0x1033.
+06A6: BD           CP L
+06A7: C2 AD 06     JP NZ,06ADh
+06AA: 21 33 10     LD HL,1033h
+06AD: 23           INC HL
+06AE: C9           RET
+
+UART_TX_CHK:
+06AF: DB 5D        IN A,(UART_CTRL)                  ; Comprueba TxRDY y XOFF_RCVD; si XOFF, aborta la salida.
+06B1: 0F           RRCA
+06B2: D2 BA 06     JP NC,06BAh
+06B5: 3A 29 10     LD A,(XOFF_RCVD)
+06B8: A7           AND A
+06B9: C8           RET Z
+06BA: E1           POP HL
+06BB: C3 F2 02     JP IRQ_END
+
+KEY3:
+06BE: 21 22 10     LD HL,1022h                       ; Tecla 3: si hay scroll pendiente, scroll up o clear screen.
+06C1: 7E           LD A,(HL)
+06C2: A7           AND A
+06C3: CA F2 02     JP Z,IRQ_END
+06C6: 36 00        LD (HL),00h
+06C8: 7A           LD A,D
+06C9: E6 40        AND 40h
+06CB: CA D4 06     JP Z,06D4h
+06CE: CD DA 06     CALL CLEAR_SCREEN2
+06D1: C3 F2 02     JP IRQ_END
+06D4: CD 35 06     CALL SCROLL_UP
+06D7: C3 F2 02     JP IRQ_END
+
+CLEAR_SCREEN2:
+06DA: 21 00 00     LD HL,0000h                       ; Borra la pantalla: home + clear row + marca filas sucias.
+06DD: 22 20 10     LD (CURSOR_ROW),HL
+
+ERASE_EOS2:
+06E0: CD 56 04     CALL CLEAR_ROW                    ; Borra desde el cursor hasta el final de la pantalla.
+06E3: 26 10        LD H,10h
+06E5: 3A 20 10     LD A,(CURSOR_ROW)
+06E8: 3C           INC A
+06E9: 6F           LD L,A
+06EA: 4F           LD C,A
+06EB: 0C           INC C
+06EC: 3E 19        LD A,19h
+06EE: B9           CP C
+06EF: F2 F5 06     JP P,06F5h
+06F2: 3E 19        LD A,19h
+06F4: B9           CP C
+06F5: C8           RET Z
+06F6: 3E 80        LD A,80h
+06F8: B6           OR (HL)
+06F9: 77           LD (HL),A
+06FA: 23           INC HL
+06FB: C3 EB 06     JP 06EBh
+
+AUTO_PRINT:
+06FE: 3A 2B 10     LD A,(AUTO_PRINT)                 ; Si AUTO_PRINT != 0, imprime la linea actual antes de scroll.
+0701: A7           AND A
+0702: C8           RET Z
+
+PRINT_CUR_LINE:
+0703: E5           PUSH HL                           ; Imprime la linea actual preservando el cursor.
+0704: 2A 20 10     LD HL,(CURSOR_ROW)
+0707: E5           PUSH HL
+0708: AF           XOR A
+0709: 32 21 10     LD (CURSOR_COL),A
+070C: CD 99 05     CALL PRINT_ONE_LINE
+070F: E1           POP HL
+0710: 22 20 10     LD (CURSOR_ROW),HL
+0713: E1           POP HL
+0714: C9           RET
+
+PRN_READY:
+0715: AF           XOR A                             ; Comprueba impresora lista (IO_LATCH bit0).
+0716: D3 6D        OUT (PRN_DATA),A
+0718: 3D           DEC A
+0719: C2 18 07     JP NZ,0718h
+071C: DB 6E        IN A,(IO_LATCH)
+071E: 0F           RRCA
+071F: D8           RET C
+0720: 3E 05        LD A,05h
+0722: D3 6F        OUT (VID_CTRL),A
+0724: A7           AND A
+0725: C9           RET
+
+PRN_CHECK:
+0726: CD 15 07     CALL PRN_READY                    ; Comprueba impresora; si no esta lista, aborta la secuencia.
+0729: D8           RET C
+072A: E1           POP HL
+072B: C3 D3 00     JP MAIN
+
+RAM_ERROR:
+072E: 3E 0F        LD A,0Fh                          ; Error de RAM: enciende VID_CTRL y continua el arranque.
+0730: D3 6F        OUT (VID_CTRL),A
+0732: 32 30 10     LD (BLINK_TIMER),A
+0735: C3 69 00     JP INIT_MEM
+
+; Tab stops del tabulador (9 bytes)
+TAB_STOPS:
+0603: 08             DB 08h
+0604: 10             DB 10h
+0605: 18             DB 18h
+0606: 20             DB 20h
+0607: 28             DB 28h
+0608: 30             DB 30h
+0609: 38             DB 38h
+060A: 40             DB 40h
+060B: 48             DB 48h
+
+; Tabla de codigos de control 7-13 (7 punteros)
+CTRL_TABLE:
+0738: 2B 06          DW 062Bh ; BELL
+073A: 0E 04          DW 040Eh ; CURSOR_LEFT
+073C: E5 05          DW 05E5h ; TAB
+073E: 0C 06          DW 060Ch ; LINE_FEED
+0740: D3 00          DW 00D3h ; MAIN
+0742: D3 00          DW 00D3h ; MAIN
+0744: C1 00          DW 00C1h ; INIT_CURSOR
+
+; Tabla de secuencias ESC A-Z (26 punteros)
+ESC_TABLE:
+0746: F2 03          DW 03F2h ; CURSOR_UP
+0748: FE 03          DW 03FEh ; CURSOR_DOWN
+074A: B0 01          DW 01B0h
+074C: 0E 04          DW 040Eh ; CURSOR_LEFT
+074E: C7 05          DW 05C7h ; CLEAR_SCREEN
+0750: 15 04          DW 0415h ; ALT_ON
+0752: 14 04          DW 0414h ; ALT_OFF
+0754: 1B 04          DW 041Bh ; HOME
+0756: 28 04          DW 0428h ; REVERSE_INDEX
+0758: 40 04          DW 0440h ; ERASE_EOS
+075A: 3A 04          DW 043Ah ; ERASE_LINE
+075C: 46 04          DW 0446h ; PRINT_LINE
+075E: 4F 04          DW 044Fh ; AUX_ON
+0760: D3 00          DW 00D3h ; MAIN
+0762: 18 05          DW 0518h ; ESC_O
+0764: 43 05          DW 0543h ; IDENT
+0766: C1 05          DW 05C1h ; PAGE_OFF2
+0768: C0 05          DW 05C0h ; PAGE_OFF
+076A: 5C 05          DW 055Ch ; PRINT_SCREEN
+076C: D8 05          DW 05D8h ; AUTO_ON
+076E: D4 05          DW 05D4h ; AUTO_OFF
+0770: D3 00          DW 00D3h ; MAIN
+0772: C7 05          DW 05C7h ; CLEAR_SCREEN
+0774: AC 00          DW 00ACh
+0776: CE 05          DW 05CEh ; BLINK_OFF2
+0778: CD 05          DW 05CDh ; BLINK_OFF
+
+; Tabla de teclado cirilico (60 bytes, KOI-7 N2)
+KB_CYR:
+077A: 1B             DB 1Bh
+077B: 09             DB 09h
+077C: 3B             DB 3Bh
+077D: 00             DB 00h
+077E: 50             DB 50h
+077F: 51             DB 51h
+0780: 52             DB 52h
+0781: 20             DB 20h
+0782: 00             DB 00h
+0783: 6A             DB 6Ah
+0784: 66             DB 66h
+0785: 71             DB 71h
+0786: 31             DB 31h
+0787: 63             DB 63h
+0788: 79             DB 79h
+0789: 7E             DB 7Eh
+078A: 32             DB 32h
+078B: 75             DB 75h
+078C: 77             DB 77h
+078D: 73             DB 73h
+078E: 33             DB 33h
+078F: 6B             DB 6Bh
+0790: 61             DB 61h
+0791: 6D             DB 6Dh
+0792: 34             DB 34h
+0793: 65             DB 65h
+0794: 70             DB 70h
+0795: 69             DB 69h
+0796: 35             DB 35h
+0797: 6E             DB 6Eh
+0798: 72             DB 72h
+0799: 74             DB 74h
+079A: 36             DB 36h
+079B: 67             DB 67h
+079C: 6F             DB 6Fh
+079D: 78             DB 78h
+079E: 37             DB 37h
+079F: 7B             DB 7Bh
+07A0: 6C             DB 6Ch
+07A1: 62             DB 62h
+07A2: 38             DB 38h
+07A3: 7D             DB 7Dh
+07A4: 64             DB 64h
+07A5: 60             DB 60h
+07A6: 39             DB 39h
+07A7: 7A             DB 7Ah
+07A8: 76             DB 76h
+07A9: 2C             DB 2Ch
+07AA: 30             DB 30h
+07AB: 68             DB 68h
+07AC: 7C             DB 7Ch
+07AD: 2F             DB 2Fh
+07AE: 2D             DB 2Dh
+07AF: 3A             DB 3Ah
+07B0: 2E             DB 2Eh
+07B1: 5F             DB 5Fh
+07B2: 08             DB 08h
+07B3: 0A             DB 0Ah
+07B4: 0D             DB 0Dh
+07B5: 7F             DB 7Fh
+
+; Tabla de teclado latino (64 bytes, ASCII)
+KB_LAT:
+07B6: 1B             DB 1Bh
+07B7: 09             DB 09h
+07B8: 31             DB 31h
+07B9: 00             DB 00h
+07BA: 50             DB 50h
+07BB: 51             DB 51h
+07BC: 52             DB 52h
+07BD: 20             DB 20h
+07BE: 00             DB 00h
+07BF: 71             DB 71h
+07C0: 61             DB 61h
+07C1: 7A             DB 7Ah
+07C2: 32             DB 32h
+07C3: 77             DB 77h
+07C4: 73             DB 73h
+07C5: 78             DB 78h
+07C6: 33             DB 33h
+07C7: 65             DB 65h
+07C8: 64             DB 64h
+07C9: 63             DB 63h
+07CA: 34             DB 34h
+07CB: 72             DB 72h
+07CC: 66             DB 66h
+07CD: 76             DB 76h
+07CE: 35             DB 35h
+07CF: 74             DB 74h
+07D0: 67             DB 67h
+07D1: 62             DB 62h
+07D2: 36             DB 36h
+07D3: 79             DB 79h
+07D4: 68             DB 68h
+07D5: 6E             DB 6Eh
+07D6: 37             DB 37h
+07D7: 75             DB 75h
+07D8: 6A             DB 6Ah
+07D9: 6D             DB 6Dh
+07DA: 38             DB 38h
+07DB: 69             DB 69h
+07DC: 6B             DB 6Bh
+07DD: 2C             DB 2Ch
+07DE: 39             DB 39h
+07DF: 6F             DB 6Fh
+07E0: 6C             DB 6Ch
+07E1: 2E             DB 2Eh
+07E2: 30             DB 30h
+07E3: 70             DB 70h
+07E4: 3B             DB 3Bh
+07E5: 2F             DB 2Fh
+07E6: 2D             DB 2Dh
+07E7: 60             DB 60h
+07E8: 3A             DB 3Ah
+07E9: 7C             DB 7Ch
+07EA: 7E             DB 7Eh
+07EB: 7B             DB 7Bh
+07EC: 7D             DB 7Dh
+07ED: 5F             DB 5Fh
+07EE: 08             DB 08h
+07EF: 0A             DB 0Ah
+07F0: 0D             DB 0Dh
+07F1: 7F             DB 7Fh
+07F2: 41             DB 41h
+07F3: 42             DB 42h
+07F4: 44             DB 44h
+07F5: 43             DB 43h
+
+; Bytes no referenciados por el codigo
+UNKNOWN_7F6:
+07F6: 0D             DB 0Dh
+07F7: CA             DB CAh
+07F8: CD             DB CDh
+07F9: 33             DB 33h
+07FA: 77             DB 77h
+07FB: 2B             DB 2Bh
+07FC: CD             DB CDh
+07FD: EA             DB EAh
+07FE: 0A             DB 0Ah
+07FF: C3             DB C3h
