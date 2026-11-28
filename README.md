@@ -1,6 +1,6 @@
 # CIDmulatorCID7205
 
-Es un emualdor de la videoterminal cubana CID 7205, desarrollada por el Instituto Central de Investigación Digital entre 1981-82.
+Es un emulador de la videoterminal cubana CID 7205, desarrollada por el Instituto Central de Investigación Digital entre 1981-82.
 
 ## 1. La familia de videoterminales cubanas
 
