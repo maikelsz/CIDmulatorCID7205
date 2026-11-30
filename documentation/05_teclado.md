@@ -209,7 +209,7 @@ coincide con la salida `Ъ`, por lo que la asignación se marca **probable**
 | 6 | `06h` | ESC R | ESC R | PF3 (sin rótulo) | El parser lo ignora; véase §6.3 |
 | 7 | `07h` | espacio | espacio | Barra espaciadora | `20h` |
 | 8 | `08h` | — | — | `ПЧ/COPY` | Print Screen; el byte de tabla no se usa |
-| 56 | `38h` | BS | BS | `ВЩ/BS` | `08h` |
+| 56 | `38h` | BS | BS | `ВШ/BS` | `08h` |
 | 57 | `39h` | LF | LF | `⇤` | `0Ah`; asignación **hipotética** por eliminación (véase §8.1) |
 | 58 | `3Ah` | CR | CR | `↵` (Enter) | `0Dh` |
 | 59 | `3Bh` | DEL | DEL | `ЗБ/DEL` | `7Fh` |
@@ -502,7 +502,7 @@ respecto al orden alfabético porque así las usa la tabla ESC.
 
 | Código | Byte | Tecla | Efecto |
 |---:|---:|---|---|
-| 56 | `08h` | `ВЩ/BS` | Backspace: el host debe devolver `08h` para que el terminal borre |
+| 56 | `08h` | `ВШ/BS` | Backspace: el host debe devolver `08h` para que el terminal borre |
 | 57 | `0Ah` | `⇤` (hipótesis) | Line feed; asignación por eliminación |
 | 58 | `0Dh` | `↵` (Enter) | Carriage return |
 | 59 | `7Fh` | `ЗБ/DEL` | Delete |
@@ -599,7 +599,7 @@ leer.
 
 | Fila | Teclas de izquierda a derecha |
 |---|---|
-| 1 (superior) | `AP 2/ESC` (0), `; +` (2), `1 !` (12), `2 "` (16), `3 #` (20), `4 ¤` (24), `5 %` (28), `6 &` (32), `7 /` (36), `8 (` (40), `9 )` (44), `0` (48), `- =` (52), `ВЩ/BS` (56), `ПЧ/COPY` (8) |
+| 1 (superior) | `AP 2/ESC` (0), `; +` (2), `1 !` (12), `2 "` (16), `3 #` (20), `4 ¤` (24), `5 %` (28), `6 &` (32), `7 /` (36), `8 (` (40), `9 )` (44), `0` (48), `- =` (52), `ВШ/BS` (56), `ПЧ/COPY` (8) |
 | 2 | `⇥ (TAB)` (1), `Й/J` (9), `Ц/C` (13), `У/U` (17), `К/K` (21), `Е/E` (25), `Н/N` (29), `Г/G` (33), `Ш/[` (37), `Щ/]` (41), `З/Z` (45), `Х/H` (49), `: *` (53), `↵` (58), `ЗБ/DEL` (59) |
 | 3 | `УС/CTRL` (mod.), `ЗМК/LOCK` (mod.), `Ф/F` (10), `Ы/Y` (14), `В/W` (18), `А/A` (22), `П/P` (26), `Р/R` (30), `О/O` (34), `Л/L` (38), `Д/D` (42), `Ж/V` (46), `Э/\` (50), `. >` (54), `⇤` (57, hipótesis) |
 | 4 | `СБТ/SCR` (3), `ВР/SHIFT` (mod.), `Я/Q` (11), `Ч/^` (15), `С/S` (19), `М/M` (23), `И/I` (27), `Т/T` (31), `Ь/X` (35), `Б/B` (39), `Ю/@` (43), `, <` (47), `/ ?` (51), `—` (55, probable), `СБР/RESET` (mod.) |
@@ -634,7 +634,7 @@ previsión de expansión de una variante superior.
 
 ![Placa del teclado sin caja: posiciones de expansión vacías](fotos/teclado_reducido_pcb.jpg)
 
-![Zona de expansión 4×4 sin switches ni keycaps](fotos/expansion_4x4.png)
+![Zona de expansión 4×4 sin switches ni keycaps](fotos/expansion_4x4.jpg)
 
 El 8279 puede escanear hasta 8×8 = 64 teclas, y la tabla del BIOS tiene
 exactamente 64 entradas. Las 18 posiciones no tienen código en esta ROM.
@@ -719,12 +719,13 @@ ASCII. `herramientas/probar_teclado.js` recorre esos 95 caracteres y
 comprueba que todos salen por la UART con el byte correcto.
 
 El teclado virtual muestra siempre los rótulos fotografiados —cirílico
-arriba y latino/símbolo abajo—, no la tabla latina. Al escribir con el
-teclado del PC en latino, el emulador busca el carácter en la tabla
-`07B6h` y resalta la posición física que el BIOS usa para producirlo; por
-eso la tecla resaltada puede no coincidir con su rótulo inferior. La
-variante solo cambia la tabla del BIOS y el mapeo del teclado del PC, no
-la serigrafía.
+arriba y latino/símbolo abajo—, no la tabla latina. Desde la versión web
+`_2`, al escribir con el teclado del PC en latino el emulador busca el
+carácter en el mapa de rótulos, ilumina la tecla virtual que lo lleva y
+envía el código y el Shift de la tabla `07B6h` que lo producen; al pulsar
+una tecla virtual se emite su carácter impreso. Los caracteres sin rótulo,
+como `'`, usan la posición de la tabla como respaldo. La variante solo
+cambia la tabla del BIOS y el mapeo de las teclas, no la serigrafía.
 
 ### 9.2 Variante cirílica: la posición manda
 
@@ -793,7 +794,12 @@ teclas producen las letras cirílicas de la tabla `077Ah`; en la latina,
 las de la tabla `07B6h`. El emulador web arranca en latino a 60 Hz; la
 variante cirílica, la de las fotos, usa 50 Hz. El teclado virtual conserva
 siempre los rótulos fotografiados: al cambiar de variante no se redibujan
-las leyendas, solo cambian la tabla del BIOS y el mapeo del teclado del PC.
+las leyendas, solo cambian la tabla del BIOS y el mapeo de las teclas.
+
+Los modificadores del teclado virtual se hunden y se tiñen de ámbar mientras
+están activos. Ctrl y Shift lo hacen mientras se mantienen retenidos, tanto
+desde el teclado físico como desde el virtual; Lock conserva ese aspecto
+mientras el bloqueo está puesto y da un pulso al conmutar.
 
 ---
 

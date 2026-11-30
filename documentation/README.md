@@ -92,8 +92,8 @@ Las copias usadas en esta documentación están en `docs/fotos/`:
 | `teclado_reducido_caja.jpg` | Vista completa de la caja, con la tapa ciega sobre la zona de expansión y los LEDs bilingües. |
 | `teclado_reducido_pcb.jpg` | Placa sin caja: se ven las 16 posiciones vacías en 4×4 y las dos posiciones inferiores, sin switches. |
 | `conector_teclado.jpg` | Conector IDC azul y cable plano hacia la placa. |
-| `expansion_4x4.png` | Ampliación de la zona de expansión no poblada. |
-| `leds_alarm_enlace.png` | Ampliación de los LEDs `ALARM/ВНИМАНИЕ` y `ENLACE/СВЯЗЬ`. |
+| `expansion_4x4.jpg` | Ampliación de la zona de expansión no poblada. |
+| `leds_alarm_enlace.jpg` | Ampliación de los LEDs `ALARM/ВНИМАНИЕ` y `ENLACE/СВЯЗЬ`. |
 | `teclado_caja_completo.png` | Vista general del teclado con la carcasa. |
 | `pcb_conector.png` | Detalle de la soldadura del conector en la placa. |
 | `cid7300_teclado_completo.jpg` | CID 7300 en uso, con teclado de bloque completo; evidencia de la variante completa. |
@@ -307,6 +307,7 @@ SM-1611. El ejemplar analizado usa:
 | [`08_emulacion_y_verificacion.md`](08_emulacion_y_verificacion.md) | Cómo funciona el emulador, cómo arrancarlo, limitaciones y pruebas. |
 | [`09_tablas_y_anexos.md`](09_tablas_y_anexos.md) | Tablas completas, checksums, referencias y glosario. |
 | [`10_manual_usuario.md`](10_manual_usuario.md) | **Manual del usuario reconstruido** en estilo clásico de terminal: introducción, seguridad, instalación, controles, teclado, encendido, operación normal, comandos, impresora, mantenimiento, troubleshooting, especificaciones y apéndices. Nota: este manual es una reconstrucción técnica basada en ingeniería inversa y fotografías, no un facsímil del original. |
+| [`11_puerto_com_adaptador.md`](11_puerto_com_adaptador.md) | Comunicaciones externas implementadas: COM y WebSocket en Python, WebSocket y Web Serial en la web, GUI integrada, Windows, límite de 9600, protocolo, pruebas y validación pendiente con hardware. |
 | [`../webemu_cm7213/README.md`](../webemu_cm7213/README.md) | Emulador web autocontenido: uso, controles, pruebas, construcción y limitaciones. |
 | [`../webemu_cm7213/ANALISIS_FACTIBILIDAD.md`](../webemu_cm7213/ANALISIS_FACTIBILIDAD.md) | Análisis detallado de la emulación web y plan de trabajo. |
 
@@ -321,7 +322,7 @@ SM-1611. El ejemplar analizado usa:
 * Para programar o emular el protocolo, lea `06_comandos_y_protocolos.md`
   y `07_firmware_rutinas_y_errores.md`.
 * Para ejecutar el emulador Python, lea `08_emulacion_y_verificacion.md`.
-* Para abrir el emulador web, use `../webemu_cm7213/CM7213.html`; la guía
+* Para abrir el emulador web, use `../webemu_cm7213/CIDmulatorCID7205_5.html`; la guía
   está en `../webemu_cm7213/README.md`.
 
 Los documentos usan direcciones hexadecimales con el sufijo `h` y puertos
@@ -363,21 +364,29 @@ atribuirse a este BIOS de 2 KB.
 
 ## 7. Estado y próximos pasos
 
-* Documentación técnica: **completa y revisada** (documentos `01` a `10`).
+* Documentación técnica: **completa y revisada** (documentos `01` a `11`, con las comunicaciones externas implementadas).
 * **Manual del usuario reconstruido:** `docs/10_manual_usuario.md` en estilo clásico de terminal, con introducción, seguridad, instalación, teclado, comandos, impresora y especificaciones.
 * Emulador headless: funcional, arranca el BIOS real y dibuja la pantalla.
-* GUI Tkinter: probada, con capturas de ventana y de la pestaña Registros.
-* Emulador web: `webemu_cm7213/CM7213.html`, un solo archivo autocontenido,
-  con las dos ROM en base64, 68 teclas y eco local por defecto.
-* Suite de verificación: **49 OK, 0 fallos** en Python y en el navegador.
+* GUI Tkinter: probada, con capturas de ventana y de la pestaña Registros; la pestaña **Comunicaciones** integra COM y WebSocket (cliente/servidor) en la misma ventana.
+* Emulador web: `webemu_cm7213/CIDmulatorCID7205_5.html`, un solo archivo autocontenido,
+  con las dos ROM en base64, 68 teclas, eco local por defecto y panel de
+  comunicaciones WebSocket/Web Serial. `_2` corrigió el teclado latino, `_3`
+  el aspecto de Ctrl, Shift y Lock, `_4` la organización del panel lateral y
+  `_5` añadió las comunicaciones; `_1`–`_4` quedan congeladas y las
+  siguientes se numeran `_6`, etc.
+* Suite de verificación: **49 OK, 0 fallos** en Python y en el navegador;
+  **42 OK, 0 fallos** en comunicaciones web, **34 OK, 0 fallos** en el
+  transporte Python y **6 OK, 0 fallos** en ComBridge. La validación con un
+  adaptador USB-serie físico queda pendiente.
 * Diagramas: PNG generados en `docs/fotos/`.
 * Colorización: `docs/fotos/interior_colorizado.jpg`, generada por
   `colorizar_interior.py` a partir de la foto en blanco y negro y de la
   referencia en color.
-* Paquete final: **99 archivos, 13,07 MiB**, construido y verificado junto
-  a los binarios originales en
-  `C:\USER\download\Cuba_CM_7213.01\Cuba_CM_7213.01\`; enlaces relativos
-  correctos y **98 sumas SHA-256** comprobadas.
+* Paquete final: **96 archivos, 8,33 MiB**, con **49 OK, 0 fallos** y
+  enlaces relativos correctos, en
+  `C:\USER\download\Cuba_CM_7213.01\Cuba_CM_7213.01\`. Queda pendiente de
+  regenerar tras la publicación de `_5` y la inclusión de las comunicaciones
+  externas y su documentación.
 
 Quedan como **pendientes de hardware**, no de documentación:
 

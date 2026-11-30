@@ -125,6 +125,12 @@ La interfaz serie S2 utiliza un conector hembra (tipo ⚠️ pendiente de confir
 * Modo: 8N1 (8 bits, sin paridad, 1 bit de parada).
 * Control de flujo: XON/XOFF.
 
+> **Nota para el emulador:** el adaptador de comunicaciones limita la
+> velocidad a **9600 baudios** y permite elegir COM o WebSocket en Python,
+> y WebSocket o Web Serial en la web. La velocidad histórica de fábrica
+> sigue pendiente de medición; este límite es del adaptador, no una
+> afirmación sobre el hardware original.
+
 ### 3.4 Conexión de la impresora ✅
 
 La interfaz paralela utiliza un conector IDC de 2×⚠️ pines. La terminal emula un protocolo Centronics simplificado:
@@ -184,7 +190,7 @@ El teclado fotografiado es la variante **cirílica ЙЦУКЕН reducida**, con 
 
 | Fila | Teclas (de izquierda a derecha) |
 |---|---|
-| 1 (superior) | `AP 2/ESC`, `; +`, `1 !`, `2 "`, `3 #`, `4 ¤`, `5 %`, `6 &`, `7 /`, `8 (`, `9 )`, `0`, `- =`, `ВЩ/BS`, `ПЧ/COPY` |
+| 1 (superior) | `AP 2/ESC`, `; +`, `1 !`, `2 "`, `3 #`, `4 ¤`, `5 %`, `6 &`, `7 /`, `8 (`, `9 )`, `0`, `- =`, `ВШ/BS`, `ПЧ/COPY` |
 | 2 | `⇥ (TAB)`, `Й/J`, `Ц/C`, `У/U`, `К/K`, `Е/E`, `Н/N`, `Г/G`, `Ш/[`, `Щ/]`, `З/Z`, `Х/H`, `: *`, `↵`, `ЗБ/DEL` |
 | 3 | `УС/CTRL`, `ЗМК/LOCK`, `Ф/F`, `Ы/Y`, `В/W`, `А/A`, `П/P`, `Р/R`, `О/O`, `Л/L`, `Д/D`, `Ж/V`, `Э/\`, `. >`, `⇤` |
 | 4 | `СБТ/SCR`, `ВР/SHIFT`, `Я/Q`, `Ч/^`, `С/S`, `М/M`, `И/I`, `Т/T`, `Ь/X`, `Б/B`, `Ю/@`, `, <`, `/ ?`, `—`, `СБР/RESET` |
@@ -203,7 +209,7 @@ código 55 (`Ъ`/`_`) y `⇤` la posición **hipotética** del código 57
 |---|---|---|
 | `AP 2/ESC` | Escape | Envía `ESC` (`1Bh`). Prefijo de comandos. |
 | `⇥ (TAB)` | Tabulador | Avanza al siguiente tab stop (cada 8 columnas). |
-| `ВЩ/BS` | Backspace | Retrocede el cursor (no borra). |
+| `ВШ/BS` | Backspace | Retrocede el cursor (no borra). |
 | `ПЧ/COPY` | Print Screen | Solicita impresión de la pantalla. |
 | `СБТ/SCR` | Scroll/Página | Con `SCROLL_PENDING`: sin Shift = scroll up; con Shift = borra pantalla. |
 | `СБР/RESET` | Reset | Reinicia el hardware (equivalente a apagar/encender). |
@@ -466,6 +472,10 @@ Solo personal calificado debe abrir la terminal. El tubo de rayos catódicos man
 | Modos | 8N1, 7E1, 7O1 |
 | Control de flujo | XON/XOFF |
 | Velocidad | ⚠️ Pendiente de medición |
+
+> En el adaptador del emulador, la velocidad máxima es **9600 baudios**. El
+> valor histórico de fábrica sigue pendiente de medición; el límite es del
+> adaptador, no una afirmación sobre el hardware original.
 
 ### 12.4 Interfaz paralela
 

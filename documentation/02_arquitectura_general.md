@@ -386,7 +386,7 @@ Los LEDs podrían estar cableados a otras señales (alimentación, estado de
 la UART, un conector externo) o a lógica que el BIOS no controla. La
 polaridad y el cableado exactos **no están confirmados**.
 
-![LEDs ALARM/ВНИМАНИЕ y ENLACE/СВЯЗЬ](fotos/leds_alarm_enlace.png)
+![LEDs ALARM/ВНИМАНИЕ y ENLACE/СВЯЗЬ](fotos/leds_alarm_enlace.jpg)
 
 En la foto de la caja ambos LEDs aparecen encendidos; eso solo indica que el ejemplar estaba alimentado, no qué señal los gobierna.
 

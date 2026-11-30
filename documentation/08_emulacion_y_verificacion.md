@@ -13,12 +13,16 @@ reproducir el protocolo y comprobar hipótesis.
 | Archivo | Función |
 |---|---|
 | `./CIDmulatorCID7205py/emu_cm7213.py` | Núcleo del emulador: Z80, memoria, puertos, CRTC, chargen, teclado, UART y 8255. |
-| `./CIDmulatorCID7205py/emu_gui.py` | Interfaz Tkinter: pantalla, teclado del PC, entrada de texto, registros y capturas. |
+| `./CIDmulatorCID7205py/emu_gui.py` | Interfaz Tkinter: pantalla, teclado del PC, entrada de texto, registros, capturas y pestaña **Comunicaciones**. |
+| `./CIDmulatorCID7205py/comunicaciones.py` | Transporte COM/WebSocket, protocolo JSON v1, exclusividad y contadores. |
+| `./CIDmulatorCID7205py/puente_com.py` | ComBridge COM↔WebSocket y servidor HTML opcional. |
 | `./CIDmulatorCID7205py/verificar_emulador.py` | Suite headless de 49 comprobaciones de regresión. |
+| `./CIDmulatorCID7205py/probar_comunicaciones.py` | 34 comprobaciones del transporte Python. |
+| `./CIDmulatorCID7205py/probar_puente.py` | 6 comprobaciones del ComBridge y del HTML servido. |
 | `./CIDmulatorCID7205py/2716_95.BIN` | BIOS original de 2 KB, cargado en `0000h-07FFh`. |
 | `./CIDmulatorCID7205py/2716_G.BIN` | Generador de caracteres original de 2 KB, dos bancos de 1 KB. |
 | `./CIDmulatorCID7205py/2716_95.lst` | Listado anotado del BIOS; referencia de direcciones. |
-| `./CIDmulatorCID7205web/CIDmulatorCID7205.html` | Emulador web autocontenido, sin instalación ni recursos externos. |
+| `./CIDmulatorCID7205web/CIDmulatorCID7205_5.html` | Emulador web autocontenido, sin instalación ni recursos externos; añade WebSocket y Web Serial al panel de comunicaciones. |
 
 El emulador busca los dos binarios en el mismo directorio que los scripts.
 No modifica los archivos originales. En el paquete, todos estos archivos
@@ -30,11 +34,13 @@ ese directorio.
 ## 2. Requisitos y arranque
 
 Requiere **Python 3.8 o superior**, el paquete `z80` (máquina Z80) y
-`Pillow` (imágenes). Tkinter 8.6 viene con Python en Windows.
+`Pillow` (imágenes). Tkinter 8.6 viene con Python en Windows. La pestaña
+**Comunicaciones** usa `pyserial` para COM y `websockets` para WebSocket;
+son dependencias opcionales y no afectan al núcleo.
 
 ```powershell
 cd emu_cm7213
-pip install z80 pillow
+pip install z80 pillow pyserial websockets
 python emu_gui.py
 ```
 
@@ -65,7 +71,8 @@ python emu_cm7213.py --variant latin --png pantalla.png
 La ventana arranca a **1280×720**, con un mínimo de **1000×620** y zoom 1.
 La sección izquierda es un `Canvas` negro que ocupa todo el espacio
 disponible; la imagen del terminal se estira a ese rectángulo. La sección
-derecha contiene un cuaderno con tres pestañas.
+derecha contiene un cuaderno con cuatro pestañas: **Entrada**, **Teclado**,
+**Registros** y **Comunicaciones**.
 
 ### 3.1 Barra superior
 
@@ -122,6 +129,22 @@ posicional de las fotos (tabla `077Ah`).
 
 El botón **Limpiar registros** vacía los tres campos sin reiniciar el
 terminal.
+
+### 3.5 Pestaña **Comunicaciones**
+
+Conecta la línea serie histórica con el exterior desde la misma ventana. El
+selector ofrece **COM / WebSocket** y solo un transporte puede estar activo:
+
+* **COM:** puerto de Windows, velocidad 300–9600 (9600 por defecto), 8N1 y
+  XON/XOFF manual.
+* **WebSocket:** cliente o servidor, con host/IP o URL, puerto, ruta, token
+  opcional y TLS. El otro extremo puede ser otro emulador o un ComBridge.
+
+La pestaña muestra estado, contadores TX/RX, registro y botones de
+conectar/desconectar. Al conectar se desactiva el eco local y al desconectar
+se restaura. La lógica está en `comunicaciones.py` y la GUI en `emu_gui.py`;
+no hay una aplicación separada. El diseño completo está en
+`11_puerto_com_adaptador.md`.
 
 ---
 
@@ -212,6 +235,12 @@ El eco arranca **activado** para que al teclear se vea el texto en
 pantalla. Se puede desactivar con la casilla **Eco local (host)**; en ese
 caso el terminal se comporta como una terminal tonta real y el texto del
 teclado solo sale por la UART.
+
+Cuando se conecta un transporte externo (COM o WebSocket), el adaptador
+desactiva el eco local para no duplicar los datos que devuelve el host real
+y lo restaura al desconectar o si la conexión falla. El adaptador solo lee
+`uart_tx` y escribe en `send_async()`; no toca la VRAM ni los registros del
+8251. Un puerto COM y un WebSocket no pueden estar abiertos a la vez.
 
 Cada byte recibido se registra en `uart_rx_log`, una lista persistente que
 la GUI vacía en el campo **UART RX**. El registro es independiente de
@@ -350,11 +379,12 @@ actual; las copias archivadas están en `docs/fotos/`.
 ## 9. Emulador web autocontenido
 
 Además del emulador Python, el proyecto incluye
-`../webemu_cm7213/CM7213.html`:
+`../webemu_cm7213/CIDmulatorCID7205_5.html`:
 un emulador fiel en **un solo archivo HTML**, sin instalación ni recursos
 externos. Ejecuta el mismo BIOS y el mismo generador de caracteres sobre
 `Z80.js` (MIT) y reproduce los periféricos, el teclado de las fotos y el
-eco del host.
+eco del host. `_5` añade comunicaciones opcionales por WebSocket o Web
+Serial; sin transporte seleccionado se comporta como `_4`.
 
 ### 9.1 Contenido del archivo
 
@@ -365,13 +395,21 @@ eco del host.
 | ROM | `2716_95.BIN` y `2716_G.BIN` en base64, 2732 caracteres cada una. |
 | Emulador | Memoria, 8255, 8275, 8279, 8251, impresora y salida local. |
 | Interfaz | Teclado de 68 teclas, panel lateral, ayuda y depuración. |
-| Pruebas | Fuera del HTML: `fuentes/pruebas.js`, ejecutada en Node. |
+| Comunicaciones | WebSocket cliente (JSON v1/base64) y Web Serial; un solo transporte, eco automático y contadores. |
+| Pruebas | Fuera del HTML: `fuentes/pruebas.js` y `herramientas/probar_comunicaciones.js`, ejecutadas en Node. |
 
-El archivo final mide **233.306 bytes** y su SHA-256 es
-`04E5D708B41C82BC37BEEB6B72E73776E219651F1E5901322DACDE80F8F5F660`.
+El archivo publicado mide **284.467 bytes** y su SHA-256 es
+`34C54CABBFCD1AF6D79576828CBDB8FF6BC8112F693F8BD9437692233C4D0835`.
+La versión `_4` (238.904 bytes, SHA-256
+`B005B1D6EF62C4C9557AD5C76C8224BD0369B2242A9084ED3965388A882721C1`)
+queda congelada. `_1` (232.922 bytes, SHA-256 `3413B1F1…D543`), `_2`
+(238.805 bytes, SHA-256 `7E828511…7AD`) y `_3` (239.091 bytes, SHA-256
+`80CB538A…A655`, con el texto de Ayuda ajustado por el usuario) quedan como
+referencias anteriores.
 No hay `fetch`, `XMLHttpRequest`, módulos ES, CDN, fuentes ni imágenes
 externas. La única excepción son cuatro URL en comentarios de licencia del
-núcleo Z80, que no se cargan.
+núcleo Z80, que no se cargan. El `WebSocket` solo se crea cuando el usuario
+pulsa **Conectar**; al cargar la página no se abre ninguna conexión de red.
 
 ### 9.2 Arranque y valores por defecto
 
@@ -387,7 +425,7 @@ núcleo Z80, que no se cargan.
   `P1 · 640 × 480`, antes de `CURSOR`.
 * La placa `CM 7213` está en la esquina derecha de la base, sobre un fondo
   más claro que la carcasa; los LEDs `ALARM`/`ENLACE` quedan sobre las
-  teclas ВЩ/BS y ПЧ/COPY. Las teclas de control comparten un gris más
+  teclas ВШ/BS y ПЧ/COPY. Las teclas de control comparten un gris más
   oscuro, con las leyendas en negro, y el área oscura del teclado se ajusta
   a las teclas.
 * La leyenda principal y la secundaria de cada tecla comparten tamaño y
@@ -410,6 +448,7 @@ sin cargarse en el HTML:
 node herramientas\probar_core.js
 node herramientas\probar_pruebas.js
 node herramientas\probar_teclado.js
+node herramientas\probar_comunicaciones.js
 ```
 
 Resultado de referencia:
@@ -417,27 +456,70 @@ Resultado de referencia:
 ```text
 49 OK · 0 fallos
 teclado latino OK
+42 OK · 0 fallos   (comunicaciones)
 ```
 
 `probar_teclado.js` recorre los 95 caracteres imprimibles del ASCII y
 comprueba que cada uno sale por la UART con el código y el Shift correctos.
+`probar_comunicaciones.js` prueba base64, URL WebSocket, el controlador con
+un WebSocket falso y Web Serial con un puerto simulado (apertura 8N1,
+escritura, cierre encadenado, contadores e invalidación de conexiones).
 El HTML entregable no tiene pestaña de pruebas ni parámetro `?test=1`.
 
+La versión `_2` corrige el teclado de la variante latina sin tocar el
+núcleo: al pulsar una tecla del PC se ilumina la tecla virtual que lleva ese
+carácter y se emite el carácter impreso; al pulsar una tecla virtual se
+emite su carácter impreso. El código y el Shift siguen saliendo de la tabla
+`07B6h`. La variante cirílica conserva la asignación posicional de las
+fotos.
+
+La versión `_3` completa la respuesta visual de los modificadores: Ctrl y
+Shift se hunden y se tiñen de ámbar mientras están retenidos, tanto desde
+el teclado físico como desde el virtual; Lock hace lo mismo mientras el
+bloqueo está activo y da un pulso al conmutar. El punto rojo de la esquina
+se retiró.
+
+La versión `_4` reorganiza el panel lateral sin tocar el núcleo: la pestaña
+Host queda entre Teclado y Depuración; los comandos rápidos y el control de
+cursor pasan a Teclado, después de Teclas especiales; y los registros TX/RX,
+impresora y salida local pasan al inicio de Depuración. La pestaña Registros
+se retiró al quedar sin contenido. El texto de Ayuda recoge la revisión del
+usuario.
+
 También se comprobaron en Chromium: arranque en latino/60 Hz, teclado
-virtual y físico, `1 2 3 4 q`, `Mayús+1`, `Mayús+4`, `Mayús+A`, AltGr `@`,
-Enter, Retroceso, flechas, estados pulsados, eco encendido y apagado, cambio
-a cirílico y vuelta, parpadeo del cursor, clic y `BEL`, nueva disposición de
+virtual y físico, los 95 caracteres imprimibles, `1 2 3 4 q`, `Mayús+1`,
+`Mayús+4`, `Mayús+A`, AltGr `@`, `:` y `*`, Enter, Retroceso, flechas,
+estados pulsados de Ctrl, Shift y Lock, eco encendido y apagado, cambio a
+cirílico y vuelta, parpadeo del cursor, clic y `BEL`, nueva disposición de
 la base y de la barra de estado, vista de conjuntos, envío de texto y
 hexadecimal, comandos rápidos, impresora, depuración y volcado de memoria.
-El detalle está en `../webemu_cm7213/README.md` y
+En `_4` se comprobó además el orden de las pestañas, el contenido de cada
+panel y que el host, los comandos rápidos, el cursor y los registros siguen
+operativos desde su nueva ubicación.
+
+La versión `_5` añade el panel de comunicaciones sin tocar `emu.js`:
+**WebSocket** contra otro emulador, un ComBridge u host compatible, y **Web
+Serial** para abrir un puerto USB-serie local desde Chrome/Edge. Sin
+transporte, la página funciona como `_4`. El límite es 9600 baudios, 8N1 y
+XON/XOFF manual; el eco se desactiva al conectar y se restaura al
+desconectar. Se probó en Chromium la conexión WebSocket contra ComBridge con
+`loop://`, el intercambio TX/RX y la restauración del eco. Web Serial se
+probó con un puerto simulado y con la detección del navegador; falta la
+validación con un adaptador físico. El detalle está en
+`11_puerto_com_adaptador.md`.
+
+El detalle de `_5` está en `../webemu_cm7213/README.md` y
 `../webemu_cm7213/PLAN_TRABAJO.md`.
 
 ### 9.4 Limitaciones
 
 Las limitaciones del núcleo son las mismas de la sección 7. El emulador web
-añade las propias del navegador: no hay acceso a puertos físicos y la
-temporización depende de `requestAnimationFrame`. En latino el teclado del
-PC se mapea por carácter; en cirílico, por posición física. El clic y el
-`BEL` son síntesis de la interfaz, no una grabación; el cableado exacto de
-`PC7` al altavoz no está medido. La asignación `—` = 55 es **probable** y
-`⇤` = 57 es **hipotética**; se muestran como tales.
+añade las propias del navegador: la temporización depende de
+`requestAnimationFrame`; no puede abrir un COM de Windows, solo Web Serial o
+un nodo WebSocket; y Web Serial exige Chrome/Edge en `localhost` o HTTPS.
+La validación con un adaptador USB-serie físico y un cable null-modem queda
+pendiente. En latino el teclado del PC se mapea por carácter; en cirílico,
+por posición física. El clic y el `BEL` son síntesis de la interfaz, no una
+grabación; el cableado exacto de `PC7` al altavoz no está medido. La
+asignación `—` = 55 es **probable** y `⇤` = 57 es **hipotética**; se
+muestran como tales.

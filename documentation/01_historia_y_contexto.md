@@ -137,7 +137,7 @@ JCUKEN. Las filas visibles son:
 
 | Fila | Teclas de izquierda a derecha |
 |---|---|
-| 1 (superior) | `AP 2/ESC`, `; +`, `1 !`, `2 "`, `3 #`, `4 ¤`, `5 %`, `6 &`, `7 /`, `8 (`, `9 )`, `0`, `- =`, `ВЩ/BS`, `ПЧ/COPY` |
+| 1 (superior) | `AP 2/ESC`, `; +`, `1 !`, `2 "`, `3 #`, `4 ¤`, `5 %`, `6 &`, `7 /`, `8 (`, `9 )`, `0`, `- =`, `ВШ/BS`, `ПЧ/COPY` |
 | 2 | `⇥ (TAB)`, `Й/J`, `Ц/C`, `У/U`, `К/K`, `Е/E`, `Н/N`, `Г/G`, `Ш/[`, `Щ/]`, `З/Z`, `Х/H`, `: *`, `↵`, `ЗБ/DEL` |
 | 3 | `УС/CTRL`, `ЗМК/LOCK`, `Ф/F`, `Ы/Y`, `В/W`, `А/A`, `П/P`, `Р/R`, `О/O`, `Л/L`, `Д/D`, `Ж/V`, `Э/\`, `. >`, `⇤` |
 | 4 | `СБТ/SCR`, `ВР/SHIFT`, `Я/Q`, `Ч/^`, `С/S`, `М/M`, `И/I`, `Т/T`, `Ь/X`, `Б/B`, `Ю/@`, `, <`, `/ ?`, `—`, `СБР/RESET` |
@@ -166,7 +166,7 @@ posiciones están **vacías**: no hay switches, no hay keycaps y la carcasa
 superior es una tapa ciega sobre esa zona. No son teclas ocultas ni
 tapadas: es una **previsión de expansión no poblada** en esta unidad.
 
-![Zona de expansión 4×4 sin switches ni keycaps](fotos/expansion_4x4.png)
+![Zona de expansión 4×4 sin switches ni keycaps](fotos/expansion_4x4.jpg)
 
 Esto confirma que el ejemplar fotografiado es la **variante reducida** del
 teclado, no una variante completa con una tapa. La estrategia de
@@ -216,7 +216,7 @@ la UART, un conector externo) o a lógica que el BIOS no controla. La
 polaridad y el cableado exactos **no están confirmados**; las hipótesis
 anteriores que asignaban PC2/PC6/PC7 a los LEDs se retiran.
 
-![LEDs ALARM/ВНИМАНИЕ y ENLACE/СВЯЗЬ](fotos/leds_alarm_enlace.png)
+![LEDs ALARM/ВНИМАНИЕ y ENLACE/СВЯЗЬ](fotos/leds_alarm_enlace.jpg)
 
 En la foto de la caja ambos LEDs aparecen encendidos; eso solo indica que
 el ejemplar estaba alimentado, no qué señal los gobierna.
