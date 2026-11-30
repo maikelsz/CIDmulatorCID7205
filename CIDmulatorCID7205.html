@@ -828,6 +828,7 @@ button.ui.small {
 }
 
 input[type="text"],
+input[type="password"],
 input[type="number"],
 select,
 textarea {
@@ -843,6 +844,7 @@ textarea {
 }
 
 input[type="text"]:focus,
+input[type="password"]:focus,
 input[type="number"]:focus,
 select:focus,
 textarea:focus {
@@ -934,6 +936,23 @@ label.check.strong {
 .log-box.rx { color: #9ec5f7; }
 .log-box.prn { color: #f3d38a; }
 .log-box.local { color: #e6a8ff; }
+.log-box.comm { color: #b9c9d6; min-height: 72px; max-height: 170px; }
+
+.section[hidden] { display: none; }
+
+.comm-port { width: 74px; }
+.comm-path { width: 84px; }
+
+.dot.err {
+    background: var(--red);
+    box-shadow: 0 0 7px rgba(239, 68, 68, .7);
+}
+
+#comm-serial-baud { width: 74px; }
+#comm-serial-bits { width: 86px; }
+#comm-serial-parity { width: 58px; }
+#comm-serial-stop { width: 92px; }
+#comm-serial-port { flex: 1 1 auto; margin: 0; }
 
 .log-label {
     display: flex;
@@ -1275,6 +1294,7 @@ label.check.strong {
             <button class="tab" data-tab="screen" role="tab" aria-selected="false">Pantalla</button>
             <button class="tab" data-tab="keyboard" role="tab" aria-selected="false">Teclado</button>
             <button class="tab active" data-tab="host" role="tab" aria-selected="true">Host</button>
+            <button class="tab" data-tab="comm" role="tab" aria-selected="false">Comunicaciones</button>
             <button class="tab" data-tab="debug" role="tab" aria-selected="false">Depuración</button>
             <button class="tab" data-tab="help" role="tab" aria-selected="false">Ayuda</button>
         </div>
@@ -1426,6 +1446,94 @@ label.check.strong {
                         <li>No hay tecleo offline: sin eco del host, el carácter no se dibuja.</li>
                     </ul>
                 </div>
+            </section>
+
+            <section class="tab-panel" id="panel-comm" role="tabpanel">
+                <h3 class="panel-title">Comunicaciones externas</h3>
+
+                <div class="host-state">
+                    <span><span class="dot" id="comm-dot"></span><span id="comm-state">Sin conexión</span></span>
+                    <span id="comm-counters">TX 0 · RX 0</span>
+                </div>
+
+                <p class="panel-note">El WebSocket conecta con otro emulador, un ComBridge o un host compatible. Web Serial abre un puerto USB-serie local desde el navegador, sin ComBridge. Sin transporte, el emulador sigue funcionando igual.</p>
+
+                <div class="section">
+                    <h3>Transporte</h3>
+                    <div class="row">
+                        <label class="check strong"><input type="radio" name="comm-mode" value="ws" checked> WebSocket</label>
+                        <label class="check strong"><input type="radio" name="comm-mode" value="serial"> Web Serial</label>
+                        <label class="check strong"><input type="radio" name="comm-mode" value="none"> Sin conexión</label>
+                    </div>
+                    <p class="panel-note" id="comm-aviso">COM y WebSocket son excluyentes en Python; aquí se elige un solo transporte. Al conectar se desactiva el eco local y se restaura al desconectar.</p>
+                </div>
+
+                <div class="section" id="comm-ws-box">
+                    <h3>WebSocket</h3>
+                    <div class="row">
+                        <input type="text" id="comm-host" class="grow" value="127.0.0.1" placeholder="Host o IP" autocomplete="off" spellcheck="false">
+                        <input type="number" id="comm-port" class="comm-port" value="8766" min="1" max="65535" step="1">
+                        <input type="text" id="comm-path" class="comm-path" value="/com" placeholder="/com" autocomplete="off" spellcheck="false">
+                    </div>
+                    <div class="row">
+                        <input type="password" id="comm-token" class="grow" placeholder="Token (opcional)" autocomplete="off">
+                    </div>
+                    <div class="row">
+                        <label class="check"><input type="checkbox" id="comm-tls"> TLS (wss://)</label>
+                        <span class="panel-note">El navegador valida el certificado; use un certificado de confianza.</span>
+                    </div>
+                    <div class="row">
+                        <button class="ui primary" id="comm-ws-connect">Conectar</button>
+                        <button class="ui" id="comm-ws-disconnect" disabled>Desconectar</button>
+                    </div>
+                    <p class="panel-note">Valor por defecto: <code>ws://127.0.0.1:8766/com</code>. Si la página se sirve por HTTPS, use <code>wss://</code> o sirva la página por HTTP local.</p>
+                </div>
+
+                <div class="section" id="comm-serial-box">
+                    <h3>Web Serial</h3>
+                    <div class="row">
+                        <button class="ui" id="comm-serial-choose">Elegir puerto</button>
+                        <span class="panel-note" id="comm-serial-port">Ninguno seleccionado</span>
+                    </div>
+                    <div class="row">
+                        <select id="comm-serial-baud" title="Velocidad">
+                            <option value="300">300</option>
+                            <option value="600">600</option>
+                            <option value="1200">1200</option>
+                            <option value="2400">2400</option>
+                            <option value="4800">4800</option>
+                            <option value="9600" selected>9600</option>
+                        </select>
+                        <select id="comm-serial-bits" title="Bits de datos">
+                            <option value="8" selected>8 datos</option>
+                            <option value="7">7 datos</option>
+                        </select>
+                        <select id="comm-serial-parity" title="Paridad">
+                            <option value="none" selected>N</option>
+                            <option value="even">E</option>
+                            <option value="odd">O</option>
+                        </select>
+                        <select id="comm-serial-stop" title="Bits de parada">
+                            <option value="1" selected>1 parada</option>
+                            <option value="2">2 paradas</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <button class="ui primary" id="comm-serial-connect">Conectar</button>
+                        <button class="ui" id="comm-serial-disconnect" disabled>Desconectar</button>
+                    </div>
+                    <p class="panel-note" id="comm-serial-note">Requiere Chrome o Edge de escritorio y una página servida por <code>http://localhost</code> o HTTPS. No funciona desde <code>file://</code>. El puerto es exclusivo.</p>
+                </div>
+
+                <div class="section">
+                    <h3>Registro de conexión</h3>
+                    <div class="log-box comm" id="comm-log"></div>
+                    <div class="row">
+                        <button class="ui small" id="comm-clear">Limpiar registro</button>
+                    </div>
+                </div>
+
+                <p class="panel-note">El tráfico de la UART sigue visible en <b>Depuración</b>. La terminal no se reinicia al conectar o desconectar. El límite es <b>9600 baudios</b>.</p>
             </section>
 
             <section class="tab-panel" id="panel-debug" role="tabpanel">
@@ -5694,6 +5802,590 @@ window.CM7213_ROMS = {
 </script>
 <script>
 /* =====================================================================
+   CM7213 · comunicaciones externas (WebSocket y Web Serial)
+   Se inyecta antes de ui.js.  No toca emu.js ni el núcleo.
+   En el navegador expone window.CM7213Comm; en Node, module.exports.
+   ===================================================================== */
+(function (root, factory) {
+    "use strict";
+    var api = factory();
+    if (typeof module === "object" && module.exports) {
+        module.exports = api;
+    } else {
+        root.CM7213Comm = api;
+    }
+}(typeof globalThis !== "undefined" ? globalThis : this, function () {
+    "use strict";
+
+    var PROTOCOL_VERSION = 1;
+    var MAX_FRAME = 64 * 1024;
+    var MAX_QUEUE = 256 * 1024;
+    var BAUD_RATES = [300, 600, 1200, 2400, 4800, 9600];
+    var DEFAULT_WS_PORT = 8766;
+    var DEFAULT_WS_PATH = "/com";
+
+    function asBytes(data) {
+        if (data instanceof Uint8Array) return data;
+        if (data instanceof ArrayBuffer) return new Uint8Array(data);
+        if (Array.isArray(data)) return new Uint8Array(data);
+        return new Uint8Array(0);
+    }
+
+    function bytesToBase64(data) {
+        var bytes = asBytes(data);
+        var binary = "";
+        var step = 0x8000;
+        for (var i = 0; i < bytes.length; i += step) {
+            binary += String.fromCharCode.apply(
+                null, bytes.subarray(i, Math.min(i + step, bytes.length)));
+        }
+        if (typeof btoa === "function") return btoa(binary);
+        if (typeof Buffer !== "undefined") {
+            return Buffer.from(bytes).toString("base64");
+        }
+        throw new Error("No hay codificador base64");
+    }
+
+    function base64ToBytes(text) {
+        var clean = String(text || "").replace(/\s+/g, "");
+        if ((clean.length % 4) !== 0 ||
+                !/^[A-Za-z0-9+/]*={0,2}$/.test(clean)) {
+            throw new Error("base64 no válido");
+        }
+        if (typeof atob === "function") {
+            var binary = atob(clean);
+            var out = new Uint8Array(binary.length);
+            for (var i = 0; i < binary.length; i++) {
+                out[i] = binary.charCodeAt(i) & 0xFF;
+            }
+            return out;
+        }
+        if (typeof Buffer !== "undefined") {
+            return new Uint8Array(Buffer.from(clean, "base64"));
+        }
+        throw new Error("No hay decodificador base64");
+    }
+
+    function parseWsUrl(text) {
+        var value = String(text || "").trim();
+        if (!value) value = "ws://127.0.0.1:" + DEFAULT_WS_PORT + DEFAULT_WS_PATH;
+        if (value.indexOf("://") < 0) value = "ws://" + value;
+        var m = /^(wss?):\/\/([^\/:?#]+|\[[^\]]+\])(?::(\d+))?([^?#]*)?/i.exec(value);
+        if (!m) throw new Error("URL WebSocket no válida");
+        var tls = m[1].toLowerCase() === "wss";
+        var host = m[2];
+        if (host.charAt(0) === "[") host = host.slice(1, -1);
+        var port = parseInt(m[3] || (tls ? "443" : "80"), 10);
+        var path = m[4] || DEFAULT_WS_PATH;
+        if (path.charAt(0) !== "/") path = "/" + path;
+        return { host: host, port: port, path: path, tls: tls,
+                 url: buildWsUrl(host, port, path, tls) };
+    }
+
+    function buildWsUrl(host, port, path, tls) {
+        var scheme = tls ? "wss" : "ws";
+        var h = String(host || "127.0.0.1").trim();
+        if (h.indexOf("://") >= 0) return h;
+        if (h.indexOf(":") >= 0 && h.charAt(0) !== "[") h = "[" + h + "]";
+        var p = String(path || DEFAULT_WS_PATH);
+        if (p.charAt(0) !== "/") p = "/" + p;
+        return scheme + "://" + h + ":" + parseInt(port, 10) + p;
+    }
+
+    function createController(options) {
+        var opts = options || {};
+        var onStatus = typeof opts.onStatus === "function" ?
+            opts.onStatus : function () {};
+        var onLog = typeof opts.onLog === "function" ?
+            opts.onLog : function () {};
+        var onData = typeof opts.onData === "function" ?
+            opts.onData : function () {};
+        var onCounters = typeof opts.onCounters === "function" ?
+            opts.onCounters : function () {};
+
+        var mode = null;
+        var state = "closed";
+        var ws = null;
+        var wsQueue = [];
+        var wsQueuedBytes = 0;
+        var wsFlushTimer = 0;
+        var wsHelloTimer = 0;
+        var wsPingTimer = 0;
+        var lastPong = 0;
+        var manualClose = false;
+        var serialPort = null;
+        var serialReader = null;
+        var serialWriter = null;
+        var serialReadLoop = null;
+        var serialWriteChain = Promise.resolve();
+        var serialClosing = Promise.resolve();
+        var serialPending = 0;
+        var txBytes = 0;
+        var rxBytes = 0;
+        var serialEventsAttached = false;
+        var selectedPort = null;
+        var session = 0;
+
+        function setState(next, text, detail) {
+            state = next;
+            onStatus(next, text || "", detail || "");
+        }
+
+        function counters() {
+            return { tx: txBytes, rx: rxBytes };
+        }
+
+        function bump() {
+            onCounters(txBytes, rxBytes);
+        }
+
+        function log(message) {
+            onLog(String(message));
+        }
+
+        function isOpen() {
+            return state === "open";
+        }
+
+        function hasSerial() {
+            return !!(typeof navigator !== "undefined" &&
+                      navigator.serial &&
+                      typeof navigator.serial.requestPort === "function");
+        }
+
+        function attachSerialEvents() {
+            if (serialEventsAttached || !hasSerial()) return;
+            serialEventsAttached = true;
+            try {
+                navigator.serial.addEventListener("disconnect", function (e) {
+                    if (serialPort && e.target === serialPort) {
+                        log("Web Serial: el dispositivo se desconectó.");
+                        disconnect();
+                    }
+                });
+            } catch (err) {
+                /* Algunos navegadores no permiten el evento; no es crítico. */
+            }
+        }
+
+        // ------------------------------------------------------------- WS
+        function wsSend(obj) {
+            if (!ws || ws.readyState !== 1) return false;
+            try {
+                ws.send(JSON.stringify(obj));
+                return true;
+            } catch (err) {
+                log("WebSocket: error al enviar: " + err);
+                return false;
+            }
+        }
+
+        function wsFlush() {
+            wsFlushTimer = 0;
+            if (!ws || ws.readyState !== 1) return;
+            while (wsQueue.length && ws.bufferedAmount < MAX_QUEUE) {
+                var chunk = wsQueue.shift();
+                wsQueuedBytes -= chunk.length;
+                if (!wsSend({ v: PROTOCOL_VERSION, type: "tx",
+                              data: bytesToBase64(chunk) })) {
+                    wsQueue.unshift(chunk);
+                    wsQueuedBytes += chunk.length;
+                    break;
+                }
+                txBytes += chunk.length;
+            }
+            bump();
+            if (wsQueue.length && !wsFlushTimer) {
+                wsFlushTimer = setTimeout(wsFlush, 20);
+            }
+        }
+
+        function wsQueueData(data) {
+            var bytes = asBytes(data);
+            if (!bytes.length) return false;
+            if (wsQueuedBytes + bytes.length > MAX_QUEUE) {
+                log("WebSocket: cola de salida llena; se descartan " +
+                    bytes.length + " bytes.");
+                return false;
+            }
+            wsQueue.push(bytes);
+            wsQueuedBytes += bytes.length;
+            wsFlush();
+            return true;
+        }
+
+        function wsHandle(raw) {
+            var msg;
+            try {
+                msg = JSON.parse(String(raw));
+            } catch (err) {
+                log("WebSocket: mensaje JSON no válido.");
+                return;
+            }
+            if (!msg || msg.v !== PROTOCOL_VERSION || typeof msg.type !== "string") {
+                log("WebSocket: mensaje con versión o tipo no válido.");
+                return;
+            }
+            var type = msg.type;
+            if (type === "rx") {
+                try {
+                    var bytes = base64ToBytes(msg.data);
+                    if (bytes.length > MAX_FRAME) {
+                        log("WebSocket: trama RX demasiado grande.");
+                        return;
+                    }
+                    rxBytes += bytes.length;
+                    bump();
+                    onData(bytes);
+                } catch (err) {
+                    log("WebSocket: RX base64 no válido.");
+                }
+            } else if (type === "hello") {
+                clearTimeout(wsHelloTimer);
+                wsHelloTimer = 0;
+                if (msg.ok === false) {
+                    log("WebSocket: el nodo rechazó la conexión.");
+                    disconnect();
+                    return;
+                }
+                setState("open", "Conectado",
+                         String(msg.node || msg.bridge || "nodo remoto"));
+            } else if (type === "status") {
+                log("WebSocket: estado " + String(msg.state || "") +
+                    (msg.port ? " · " + msg.port : ""));
+            } else if (type === "error") {
+                log("WebSocket: " + String(msg.message || "error") +
+                    (msg.code ? " (" + msg.code + ")" : ""));
+            } else if (type === "log") {
+                log("WebSocket: " + String(msg.message || "registro"));
+            } else if (type === "ping") {
+                wsSend({ v: PROTOCOL_VERSION, type: "pong", id: msg.id });
+            } else if (type === "pong") {
+                lastPong = Date.now();
+            } else if (type === "tx") {
+                /* El cliente no debe recibir tx; se ignora. */
+            }
+        }
+
+        function connectWebSocket(config) {
+            disconnect();
+            var my = ++session;
+            var cfg = config || {};
+            var parsed;
+            try {
+                parsed = parseWsUrl(cfg.url || buildWsUrl(
+                    cfg.host || "127.0.0.1", cfg.port || DEFAULT_WS_PORT,
+                    cfg.path || DEFAULT_WS_PATH, !!cfg.tls));
+            } catch (err) {
+                setState("error", "URL WebSocket no válida", String(err));
+                log("WebSocket: " + err);
+                return;
+            }
+            manualClose = false;
+            mode = "ws";
+            txBytes = 0;
+            rxBytes = 0;
+            bump();
+            setState("connecting", "Conectando...", parsed.url);
+            log("WebSocket: abriendo " + parsed.url);
+            try {
+                ws = new WebSocket(parsed.url);
+            } catch (err) {
+                setState("error", "No se pudo abrir el WebSocket", String(err));
+                log("WebSocket: " + err);
+                return;
+            }
+            ws.onopen = function () {
+                if (my !== session) return;
+                log("WebSocket: conexión establecida; enviando hello.");
+                wsSend({ v: PROTOCOL_VERSION, type: "hello",
+                         token: cfg.token || "", client: "webemu" });
+                wsHelloTimer = setTimeout(function () {
+                    if (state === "connecting") {
+                        log("WebSocket: sin respuesta hello; se cierra.");
+                        disconnect();
+                    }
+                }, 8000);
+                lastPong = Date.now();
+                wsPingTimer = setInterval(function () {
+                    if (Date.now() - lastPong > 60000) {
+                        log("WebSocket: sin pong; se cierra.");
+                        disconnect();
+                        return;
+                    }
+                    wsSend({ v: PROTOCOL_VERSION, type: "ping",
+                             id: Date.now() });
+                }, 20000);
+            };
+            ws.onmessage = function (event) {
+                if (my !== session) return;
+                wsHandle(event.data);
+            };
+            ws.onerror = function () {
+                if (my !== session) return;
+                log("WebSocket: error de red.");
+            };
+            ws.onclose = function (event) {
+                if (my !== session) return;
+                clearTimeout(wsHelloTimer);
+                wsHelloTimer = 0;
+                clearInterval(wsPingTimer);
+                wsPingTimer = 0;
+                ws = null;
+                wsQueue.length = 0;
+                wsQueuedBytes = 0;
+                if (manualClose) {
+                    setState("closed", "Sin conexión");
+                } else {
+                    setState("closed", "Desconectado",
+                             event && event.code ? String(event.code) : "");
+                    log("WebSocket: conexión cerrada.");
+                }
+            };
+        }
+
+        // --------------------------------------------------------- serial
+        function requestSerialPort() {
+            if (!hasSerial()) {
+                return Promise.reject(new Error(
+                    "Web Serial no está disponible en este navegador."));
+            }
+            attachSerialEvents();
+            return navigator.serial.requestPort().then(function (port) {
+                selectedPort = port;
+                var info = {};
+                try { info = port.getInfo ? port.getInfo() : {}; } catch (err) {}
+                log("Web Serial: puerto elegido" +
+                    (info.usbVendorId ? " (USB " +
+                     info.usbVendorId.toString(16) + ":" +
+                     (info.usbProductId || 0).toString(16) + ")" : "") + ".");
+                return port;
+            });
+        }
+
+        function serialRead(my) {
+            if (!serialReader || my !== session) return;
+            serialReadLoop = serialReader.read().then(function (result) {
+                if (my !== session) return;
+                if (result.done) return;
+                if (result.value && result.value.length) {
+                    rxBytes += result.value.length;
+                    bump();
+                    onData(result.value);
+                }
+                return serialRead(my);
+            }).catch(function (err) {
+                if (my === session && state === "open") {
+                    log("Web Serial: error de lectura: " + err);
+                    disconnect();
+                }
+            });
+        }
+
+        function connectSerial(config) {
+            disconnect();
+            var my = ++session;
+            var cfg = config || {};
+            var baud = parseInt(cfg.baud || 9600, 10);
+            if (BAUD_RATES.indexOf(baud) < 0) {
+                setState("error", "Velocidad no válida", String(baud));
+                return Promise.reject(new Error("Velocidad no válida"));
+            }
+            if (!hasSerial()) {
+                setState("error", "Web Serial no disponible",
+                         "Use Chrome o Edge en localhost/HTTPS");
+                return Promise.reject(new Error("Web Serial no disponible"));
+            }
+            attachSerialEvents();
+            txBytes = 0;
+            rxBytes = 0;
+            bump();
+            var portPromise = cfg.port ? Promise.resolve(cfg.port) :
+                (selectedPort ? Promise.resolve(selectedPort) :
+                 requestSerialPort());
+            return portPromise.then(function (port) {
+                if (my !== session) {
+                    try { port.close(); } catch (err) {}
+                    return false;
+                }
+                return serialClosing.then(function () {
+                    if (my !== session) {
+                        try { port.close(); } catch (err) {}
+                        return false;
+                    }
+                    serialPort = port;
+                    mode = "serial";
+                    setState("connecting", "Abriendo puerto serie...", "");
+                    return port.open({
+                        baudRate: baud,
+                        dataBits: parseInt(cfg.dataBits || 8, 10),
+                        stopBits: parseInt(cfg.stopBits || 1, 10),
+                        parity: cfg.parity || "none",
+                        flowControl: "none"
+                    });
+                });
+            }).then(function (opened) {
+                if (opened === false) return false;
+                if (my !== session) {
+                    try { serialPort.close(); } catch (err) {}
+                    return false;
+                }
+                serialReader = serialPort.readable.getReader();
+                serialWriter = serialPort.writable.getWriter();
+                setState("open", "Puerto serie abierto", "");
+                log("Web Serial: abierto a " + baud + " baudios.");
+                serialRead(my);
+                return true;
+            }).catch(function (err) {
+                if (my !== session) return false;
+                var port = serialPort;
+                serialPort = null;
+                serialReader = null;
+                serialWriter = null;
+                serialWriteChain = Promise.resolve();
+                serialPending = 0;
+                mode = null;
+                var closing = serialClosing.catch(function () {});
+                if (port) {
+                    serialClosing = closing.then(function () {
+                        return port.close();
+                    }).catch(function () {});
+                } else {
+                    serialClosing = closing;
+                }
+                setState("error", "No se pudo abrir el puerto serie",
+                         String(err));
+                log("Web Serial: " + err);
+                return false;
+            });
+        }
+
+        function serialWrite(data) {
+            var bytes = asBytes(data);
+            var writer = serialWriter;
+            if (!bytes.length || !writer) return false;
+            if (serialPending + bytes.length > MAX_QUEUE) {
+                log("Web Serial: cola de salida llena.");
+                return false;
+            }
+            serialPending += bytes.length;
+            serialWriteChain = serialWriteChain.then(function () {
+                return writer.write(bytes);
+            }).then(function () {
+                serialPending = Math.max(0, serialPending - bytes.length);
+                txBytes += bytes.length;
+                bump();
+            }).catch(function (err) {
+                serialPending = Math.max(0, serialPending - bytes.length);
+                log("Web Serial: error de escritura: " + err);
+            });
+            return true;
+        }
+
+        // ---------------------------------------------------------- comun
+        function send(data) {
+            if (state !== "open") return false;
+            if (mode === "ws") return wsQueueData(data);
+            if (mode === "serial") return serialWrite(data);
+            return false;
+        }
+
+        function disconnect() {
+            var wasActive = mode !== null || state !== "closed";
+            session++;
+            manualClose = true;
+            clearTimeout(wsHelloTimer);
+            wsHelloTimer = 0;
+            clearInterval(wsPingTimer);
+            wsPingTimer = 0;
+            if (ws) {
+                try { ws.close(1000, "desconectar"); } catch (err) {}
+                ws = null;
+            }
+            wsQueue.length = 0;
+            wsQueuedBytes = 0;
+            if (wsFlushTimer) {
+                clearTimeout(wsFlushTimer);
+                wsFlushTimer = 0;
+            }
+            var reader = serialReader;
+            var writer = serialWriter;
+            var port = serialPort;
+            var writeChain = serialWriteChain;
+            serialReader = null;
+            serialWriter = null;
+            serialPort = null;
+            serialWriteChain = Promise.resolve();
+            serialPending = 0;
+            var closing = serialClosing.catch(function () {});
+            if (reader) {
+                closing = closing.then(function () {
+                    return reader.cancel();
+                }).catch(function () {}).then(function () {
+                    try { reader.releaseLock(); } catch (err) {}
+                });
+            }
+            if (writer) {
+                closing = closing.then(function () {
+                    return writeChain.catch(function () {});
+                }).then(function () {
+                    try { writer.releaseLock(); } catch (err) {}
+                });
+            }
+            if (port) {
+                serialClosing = closing.then(function () {
+                    return port.close();
+                }).catch(function () {});
+            } else {
+                serialClosing = closing;
+            }
+            if (mode) log("Comunicaciones: desconectado.");
+            mode = null;
+            if (wasActive) setState("closed", "Sin conexión");
+        }
+
+        function statusText() {
+            if (state === "open") {
+                return mode === "serial" ? "Web Serial abierto" :
+                    "WebSocket conectado";
+            }
+            if (state === "connecting") return "Conectando...";
+            if (state === "error") return "Error";
+            return "Sin conexión";
+        }
+
+        return {
+            connectWebSocket: connectWebSocket,
+            connectSerial: connectSerial,
+            requestSerialPort: requestSerialPort,
+            disconnect: disconnect,
+            send: send,
+            isOpen: isOpen,
+            hasSerial: hasSerial,
+            counters: counters,
+            statusText: statusText,
+            getMode: function () { return mode; },
+            getState: function () { return state; }
+        };
+    }
+
+    return {
+        PROTOCOL_VERSION: PROTOCOL_VERSION,
+        MAX_FRAME: MAX_FRAME,
+        BAUD_RATES: BAUD_RATES,
+        DEFAULT_WS_PORT: DEFAULT_WS_PORT,
+        DEFAULT_WS_PATH: DEFAULT_WS_PATH,
+        bytesToBase64: bytesToBase64,
+        base64ToBytes: base64ToBytes,
+        parseWsUrl: parseWsUrl,
+        buildWsUrl: buildWsUrl,
+        createController: createController
+    };
+}));
+
+</script>
+<script>
+/* =====================================================================
    CM7213 · interfaz del emulador
    Se carga al final, después del núcleo y las ROM.
    Todo es JavaScript clásico: no hay módulos, fetch ni recursos externos.
@@ -5714,6 +6406,13 @@ window.CM7213_ROMS = {
     let hostInput, hostHex, hostStateText, hostDot;
     let debugGrid, memAddr, memDump;
     let btnCtrl, btnShift, btnLock, btnPause;
+    let commStateText, commDot, commCounters, commLog;
+    let commModeInputs = [];
+    let commWsBox, commSerialBox, commAviso, commSerialNote, commSerialPortLabel;
+    let commHost, commPort, commPath, commToken, commTls;
+    let commWsConnect, commWsDisconnect;
+    let commSerialChoose, commSerialBaud, commSerialBits, commSerialParity;
+    let commSerialStop, commSerialConnect, commSerialDisconnect, commClear;
 
     // -----------------------------------------------------------------
     // Estado de la interfaz (no del hardware)
@@ -5753,6 +6452,27 @@ window.CM7213_ROMS = {
     let lastPrinterAt = 0;
     let hostFlashUntil = 0;
     let hostFlashTimer = 0;
+
+    // Comunicaciones externas: WebSocket o Web Serial.  El enlace no forma
+    // parte del hardware: solo transporta los bytes de la UART.
+    let comm = null;
+    let commMode = "ws";
+    let commLinkState = "closed";
+    let commTxSeen = 0;
+    let commTxBudget = 0;
+    let commRxBudget = 0;
+    let commRxQueue = [];
+    let commRxQueued = 0;
+    let commRxOverflow = false;
+    let commEchoHeld = false;
+    let commEchoBefore = true;
+    let commSerialSelected = null;
+    let commSerialLabel = "";
+    let commLogLines = [];
+    const COMM_LOG_MAX = 400;
+    const COMM_QUEUE_MAX = 65536;
+    const COMM_BUDGET_MAX = 32;
+    const COMM_WS_BAUD = 9600;
 
     // Parpadeo del cursor: el 8275 lo genera por hardware; aquí se modela
     // en la interfaz para que arranque visible y alterne a ~1 Hz.
@@ -6332,6 +7052,12 @@ window.CM7213_ROMS = {
         lastUartAt = 0;
         lastPrinterAt = 0;
         hostFlashUntil = 0;
+        commTxSeen = 0;
+        commTxBudget = 0;
+        commRxBudget = 0;
+        commRxQueue.length = 0;
+        commRxQueued = 0;
+        commRxOverflow = false;
 
         updateModifierVisual();
         updateStatus(true);
@@ -6370,6 +7096,7 @@ window.CM7213_ROMS = {
                 vm.pump(cycles);
                 if (vm.vramDirty) forceRender = true;
             }
+            commPump(dt);
             if (vm.uartRx.length) {
                 vm.serviceUart();
                 forceRender = true;
@@ -6963,7 +7690,9 @@ window.CM7213_ROMS = {
         setText("host-queue", vm.uartRx.length + " bytes");
         setText("printer-count", vm.printer.length + " bytes");
         if (performance.now() > hostFlashUntil) {
-            setText("host-state-text", vm.hostEcho ? "Eco local activo" : "Eco local desactivado");
+            setText("host-state-text", commEchoHeld ?
+                "Eco local desactivado por el enlace" :
+                (vm.hostEcho ? "Eco local activo" : "Eco local desactivado"));
         }
         if (hostDot) hostDot.className = "dot " + (vm.hostEcho ? "on" : "warn");
         updateLeds();
@@ -7092,6 +7821,381 @@ window.CM7213_ROMS = {
     }
 
     // -----------------------------------------------------------------
+    // Comunicaciones externas (WebSocket y Web Serial)
+    // -----------------------------------------------------------------
+    function commLogAdd(message) {
+        const line = "[" + clockText() + "] " + String(message);
+        commLogLines.push(line);
+        if (commLogLines.length > COMM_LOG_MAX) {
+            commLogLines.splice(0, commLogLines.length - COMM_LOG_MAX);
+        }
+        if (!commLog) return;
+        const atBottom = commLog.scrollTop + commLog.clientHeight >=
+            commLog.scrollHeight - 12;
+        commLog.textContent = commLogLines.join("\n");
+        if (atBottom) commLog.scrollTop = commLog.scrollHeight;
+    }
+
+    function commCountersText(tx, rx) {
+        if (!commCounters) return;
+        commCounters.textContent = "TX " + tx + " · RX " + rx;
+    }
+
+    function commHoldEcho() {
+        if (commEchoHeld) return;
+        commEchoBefore = !!state.echo;
+        commEchoHeld = true;
+        state.echo = false;
+        if (vm) vm.setHostEcho(false);
+        if (optEcho) {
+            optEcho.checked = false;
+            optEcho.disabled = true;
+        }
+    }
+
+    function commReleaseEcho() {
+        if (optEcho) optEcho.disabled = false;
+        if (!commEchoHeld) return;
+        commEchoHeld = false;
+        state.echo = commEchoBefore;
+        if (vm) vm.setHostEcho(state.echo);
+        if (optEcho) optEcho.checked = state.echo;
+    }
+
+    function commSerialLabelFor(port) {
+        let info = {};
+        try { info = port && port.getInfo ? port.getInfo() : {}; } catch (e) { info = {}; }
+        if (info.usbVendorId) {
+            return "USB " + hex4(info.usbVendorId) + ":" +
+                hex4(info.usbProductId || 0);
+        }
+        return "Puerto serie elegido";
+    }
+
+    function commSetStatus(next, text, detail) {
+        commLinkState = next;
+        if (commDot) {
+            commDot.className = "dot" +
+                (next === "open" ? " on" :
+                 next === "connecting" ? " warn" :
+                 next === "error" ? " err" : "");
+        }
+        if (commStateText) {
+            commStateText.textContent = comm ?
+                comm.statusText() : (text || "Sin conexión");
+        }
+        if (next === "open") {
+            if (!commEchoHeld) commHoldEcho();
+            // No reenviar lo que la terminal transmitió antes de conectar.
+            commTxSeen = vm ? vm.uartTx.length : 0;
+            commTxBudget = 0;
+            commRxBudget = 0;
+            commRxOverflow = false;
+        } else if (next === "closed" || next === "error") {
+            commReleaseEcho();
+        }
+        commUpdateControls();
+        updateStatus();
+    }
+
+    function commUpdatePanel() {
+        if (commWsBox) commWsBox.hidden = commMode !== "ws";
+        if (commSerialBox) commSerialBox.hidden = commMode !== "serial";
+
+        const hasSerial = !!(comm && comm.hasSerial());
+        if (commAviso) {
+            if (commMode === "serial" && !hasSerial) {
+                commAviso.textContent = "Web Serial no está disponible en este " +
+                    "navegador. Use Chrome o Edge de escritorio en localhost o HTTPS.";
+            } else {
+                commAviso.textContent = "COM y WebSocket son excluyentes en " +
+                    "Python; aquí se elige un solo transporte. Al conectar se " +
+                    "desactiva el eco local y se restaura al desconectar.";
+            }
+        }
+        if (commSerialNote) {
+            if (!hasSerial) {
+                commSerialNote.textContent = "Este navegador no expone Web " +
+                    "Serial. Use Chrome o Edge de escritorio.";
+            } else if (window.location.protocol === "file:") {
+                commSerialNote.textContent = "Web Serial no funciona desde " +
+                    "file://. Sirva la página por http://localhost o HTTPS.";
+            } else if (!window.isSecureContext) {
+                commSerialNote.textContent = "Web Serial requiere un contexto " +
+                    "seguro: http://localhost o HTTPS.";
+            } else {
+                commSerialNote.textContent = "Requiere Chrome o Edge de " +
+                    "escritorio y una página servida por http://localhost o " +
+                    "HTTPS. El puerto es exclusivo.";
+            }
+        }
+        if (commSerialPortLabel) {
+            commSerialPortLabel.textContent = commSerialSelected ?
+                "Elegido: " + commSerialLabel : "Ninguno seleccionado";
+        }
+    }
+
+    function commUpdateControls() {
+        if (!comm) {
+            [commWsConnect, commWsDisconnect, commSerialChoose,
+             commSerialConnect, commSerialDisconnect].forEach(function (node) {
+                if (node) node.disabled = true;
+            });
+            return;
+        }
+        const busy = commLinkState === "connecting" || commLinkState === "open";
+        const hasSerial = !!(comm && comm.hasSerial());
+        commModeInputs.forEach(function (input) { input.disabled = busy; });
+        [
+            commHost, commPort, commPath, commToken, commTls,
+            commSerialBaud, commSerialBits, commSerialParity, commSerialStop
+        ].forEach(function (node) { if (node) node.disabled = busy; });
+        if (commWsConnect) {
+            commWsConnect.disabled = busy || commMode !== "ws";
+        }
+        if (commWsDisconnect) commWsDisconnect.disabled = !busy;
+        if (commSerialChoose) {
+            commSerialChoose.disabled = busy || !hasSerial;
+        }
+        if (commSerialConnect) {
+            commSerialConnect.disabled = busy || commMode !== "serial" ||
+                !hasSerial || !commSerialSelected;
+        }
+        if (commSerialDisconnect) commSerialDisconnect.disabled = !busy;
+    }
+
+    function commModeChanged() {
+        const picked = document.querySelector('input[name="comm-mode"]:checked');
+        commMode = picked ? picked.value : "ws";
+        commUpdatePanel();
+        commUpdateControls();
+    }
+
+    function commQueueRx(data) {
+        if (!data || !data.length) return;
+        if (commRxQueued + data.length > COMM_QUEUE_MAX) {
+            if (!commRxOverflow) {
+                commRxOverflow = true;
+                commLogAdd("RX: cola del host llena; se descartan bytes.");
+            }
+            return;
+        }
+        commRxOverflow = false;
+        for (let i = 0; i < data.length; i++) {
+            commRxQueue.push(data[i] & 0xFF);
+        }
+        commRxQueued += data.length;
+    }
+
+    function commCurrentBaud() {
+        if (comm && comm.getMode() === "serial") {
+            const baud = parseInt(commSerialBaud.value, 10);
+            if (isFinite(baud) && baud >= 300 && baud <= 9600) return baud;
+        }
+        return COMM_WS_BAUD;
+    }
+
+    // El enlace transporta bytes a la velocidad seleccionada.  El presupuesto
+    // se acumula con el tiempo real y evita ráfagas mayores que el puerto.
+    function commPump(dt) {
+        if (!vm || !comm || comm.getState() !== "open") return;
+        const baud = commCurrentBaud();
+        const gain = Math.max(0, Math.min(100, dt)) * baud / 10000;
+        commTxBudget = Math.min(COMM_BUDGET_MAX, commTxBudget + gain);
+        commRxBudget = Math.min(COMM_BUDGET_MAX, commRxBudget + gain);
+
+        const rxRoom = Math.floor(commRxBudget);
+        if (rxRoom > 0 && commRxQueued > 0) {
+            const n = Math.min(rxRoom, 256, commRxQueued);
+            const chunk = commRxQueue.splice(0, n);
+            commRxQueued -= n;
+            commRxBudget -= n;
+            if (vm.uartRx.length + chunk.length > COMM_QUEUE_MAX) {
+                if (!commRxOverflow) {
+                    commRxOverflow = true;
+                    commLogAdd("RX: la cola de la UART está llena; se descartan bytes.");
+                }
+            } else {
+                vm.sendAsync(chunk);
+            }
+        }
+
+        const txRoom = Math.floor(commTxBudget);
+        if (txRoom > 0) {
+            if (vm.uartTx.length < commTxSeen) commTxSeen = 0;
+            const available = vm.uartTx.length - commTxSeen;
+            if (available > 0) {
+                const n = Math.min(txRoom, 256, available);
+                const chunk = vm.uartTx.slice(commTxSeen, commTxSeen + n);
+                if (comm.send(chunk)) {
+                    commTxSeen += n;
+                    commTxBudget -= n;
+                }
+            }
+        }
+    }
+
+    function commStart(kind) {
+        if (!comm) return;
+        if (commLinkState === "connecting" || commLinkState === "open") return;
+
+        // Cerrar un enlace anterior (si quedó en error) y conservar el eco.
+        comm.disconnect();
+        commHoldEcho();
+        commTxSeen = vm ? vm.uartTx.length : 0;
+        commTxBudget = 0;
+        commRxBudget = 0;
+        commRxOverflow = false;
+
+        if (kind === "ws") {
+            const host = String(commHost.value || "").trim();
+            const fullUrl = host.indexOf("://") >= 0;
+            const port = parseInt(commPort.value, 10);
+            const path = String(commPath.value || "").trim() || "/com";
+            if (!host) {
+                commLogAdd("WebSocket: indique un host o una URL.");
+                commReleaseEcho();
+                commUpdateControls();
+                return;
+            }
+            if (!fullUrl && (!isFinite(port) || port < 1 || port > 65535)) {
+                commLogAdd("WebSocket: el puerto debe estar entre 1 y 65535.");
+                commReleaseEcho();
+                commUpdateControls();
+                return;
+            }
+            if (window.location.protocol === "https:" && !commTls.checked &&
+                    !/^wss:\/\//i.test(host)) {
+                commLogAdd("Aviso: una página HTTPS no puede abrir ws://; " +
+                    "active TLS o sirva la página por HTTP local.");
+            }
+            const cfg = {
+                host: host,
+                port: isFinite(port) ? port : 8766,
+                path: path,
+                token: String(commToken.value || ""),
+                tls: !!commTls.checked
+            };
+            if (fullUrl) cfg.url = host;
+            comm.connectWebSocket(cfg);
+        } else if (kind === "serial") {
+            if (!commSerialSelected) {
+                commLogAdd("Web Serial: elija un puerto antes de conectar.");
+                commReleaseEcho();
+                commUpdateControls();
+                return;
+            }
+            const baud = parseInt(commSerialBaud.value, 10) || 9600;
+            const result = comm.connectSerial({
+                port: commSerialSelected,
+                baud: baud,
+                dataBits: parseInt(commSerialBits.value, 10) || 8,
+                stopBits: parseInt(commSerialStop.value, 10) || 1,
+                parity: commSerialParity.value || "none"
+            });
+            if (result && typeof result.catch === "function") {
+                result.catch(function () {});
+            }
+        }
+        commUpdatePanel();
+        commUpdateControls();
+        updateStatus();
+    }
+
+    function commChooseSerial() {
+        if (!comm) return;
+        if (!comm.hasSerial()) {
+            commLogAdd("Web Serial no está disponible en este navegador.");
+            return;
+        }
+        comm.requestSerialPort().then(function (port) {
+            commSerialSelected = port;
+            commSerialLabel = commSerialLabelFor(port);
+            commUpdatePanel();
+            commUpdateControls();
+        }).catch(function (err) {
+            const name = err && err.name ? String(err.name) : "";
+            if (name === "NotFoundError" || name === "AbortError") {
+                commLogAdd("Web Serial: selección cancelada.");
+            } else {
+                commLogAdd("Web Serial: no se pudo elegir el puerto: " + err);
+            }
+        });
+    }
+
+    function initComm() {
+        commModeInputs = Array.prototype.slice.call(
+            document.querySelectorAll('input[name="comm-mode"]'));
+        commModeInputs.forEach(function (input) {
+            input.addEventListener("change", commModeChanged);
+        });
+
+        if (!window.CM7213Comm) {
+            if (commStateText) commStateText.textContent = "No disponible";
+            if (commLog) commLog.textContent =
+                "Falta el controlador de comunicaciones (comunicaciones.js).";
+            [commWsConnect, commWsDisconnect, commSerialChoose,
+             commSerialConnect, commSerialDisconnect].forEach(function (node) {
+                if (node) node.disabled = true;
+            });
+            commModeInputs.forEach(function (input) { input.disabled = true; });
+            return;
+        }
+
+        comm = window.CM7213Comm.createController({
+            onStatus: commSetStatus,
+            onLog: commLogAdd,
+            onData: commQueueRx,
+            onCounters: commCountersText
+        });
+
+        commWsConnect.addEventListener("click", function () {
+            commStart("ws");
+            this.blur();
+        });
+        commWsDisconnect.addEventListener("click", function () {
+            if (comm) comm.disconnect();
+            this.blur();
+        });
+        commSerialChoose.addEventListener("click", function () {
+            commChooseSerial();
+            this.blur();
+        });
+        commSerialConnect.addEventListener("click", function () {
+            commStart("serial");
+            this.blur();
+        });
+        commSerialDisconnect.addEventListener("click", function () {
+            if (comm) comm.disconnect();
+            this.blur();
+        });
+        commClear.addEventListener("click", function () {
+            commLogLines.length = 0;
+            if (commLog) commLog.textContent = "";
+            this.blur();
+        });
+
+        [commHost, commPort, commPath, commToken].forEach(function (node) {
+            node.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    commStart("ws");
+                }
+            });
+        });
+        commTls.addEventListener("change", commUpdatePanel);
+        window.addEventListener("pagehide", function () {
+            if (comm) comm.disconnect();
+        });
+
+        commUpdatePanel();
+        commUpdateControls();
+        commCountersText(0, 0);
+        commLogAdd("Panel de comunicaciones listo. WebSocket por defecto en " +
+            "ws://127.0.0.1:8766/com.");
+    }
+
+    // -----------------------------------------------------------------
     // Pestañas y controles
     // -----------------------------------------------------------------
     function switchTab(name) {
@@ -7108,6 +8212,9 @@ window.CM7213_ROMS = {
         if (name === "debug") {
             updateDebug();
             updateLogs(true);
+        } else if (name === "comm") {
+            commUpdatePanel();
+            commUpdateControls();
         }
     }
 
@@ -7255,6 +8362,7 @@ window.CM7213_ROMS = {
             lastLogLens.rx = 0;
             lastLogLens.prn = 0;
             lastLogLens.local = 0;
+            commTxSeen = 0;
             updateLogs(true);
             updateStatus();
         });
@@ -7345,6 +8453,31 @@ window.CM7213_ROMS = {
         btnShift = $("btn-shift");
         btnLock = $("btn-lock");
         btnPause = $("btn-pause");
+
+        commStateText = $("comm-state");
+        commDot = $("comm-dot");
+        commCounters = $("comm-counters");
+        commLog = $("comm-log");
+        commWsBox = $("comm-ws-box");
+        commSerialBox = $("comm-serial-box");
+        commAviso = $("comm-aviso");
+        commSerialNote = $("comm-serial-note");
+        commSerialPortLabel = $("comm-serial-port");
+        commHost = $("comm-host");
+        commPort = $("comm-port");
+        commPath = $("comm-path");
+        commToken = $("comm-token");
+        commTls = $("comm-tls");
+        commWsConnect = $("comm-ws-connect");
+        commWsDisconnect = $("comm-ws-disconnect");
+        commSerialChoose = $("comm-serial-choose");
+        commSerialBaud = $("comm-serial-baud");
+        commSerialBits = $("comm-serial-bits");
+        commSerialParity = $("comm-serial-parity");
+        commSerialStop = $("comm-serial-stop");
+        commSerialConnect = $("comm-serial-connect");
+        commSerialDisconnect = $("comm-serial-disconnect");
+        commClear = $("comm-clear");
     }
 
     function verifyRoms() {
@@ -7406,6 +8539,7 @@ window.CM7213_ROMS = {
         buildDebugGrid();
         setControlValues();
         bindEvents();
+        initComm();
         updateModifierVisual();
         keyboardEl.classList.remove("show-codes");
         scheduleFitKeyboard();
