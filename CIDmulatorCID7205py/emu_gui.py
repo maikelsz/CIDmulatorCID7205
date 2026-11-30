@@ -25,6 +25,10 @@ from tkinter import ttk, scrolledtext
 from PIL import Image, ImageTk, ImageGrab
 
 from emu_cm7213 import CM7213, PHOSPHORS
+from comunicaciones import (
+    DEFAULT_BAUD, DEFAULT_HOST, DEFAULT_PATH, DEFAULT_PORT, CommError,
+    SerialLink, TransportManager, parse_ws_uri,
+)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -105,12 +109,13 @@ PHOSPHOR_NAMES = [
 
 class TerminalGUI:
     def __init__(self, root, variant="latin", phosphor="green", scale=1,
-                 screenshot=None):
+                 screenshot=None, comm_config=None):
         self.root = root
         self.variant = variant
         self.phosphor = phosphor
         self.scale = scale
         self.screenshot_path = screenshot
+        self.comm_config = dict(comm_config or {})
 
         self.root.title("CID-7205 - Emulador de videoterminal (SUMMCE SM-7213)")
         self.root.configure(bg="#101418")
@@ -131,7 +136,7 @@ class TerminalGUI:
         self.last_blink = time.perf_counter()
         self.last_time = time.perf_counter()
         self.frame_accum = 0.0
-        self.cycles_per_frame = 40000
+        self.cycles_per_frame = 20000
         self.running = True
         self.last_screen_key = None
         self.photo = None
@@ -139,10 +144,18 @@ class TerminalGUI:
         self.ctrl_down = False
         self.charset_mode = False
 
+        # Comunicaciones externas: un solo transporte activo.
+        self.comm = TransportManager()
+        self.comm_tx_seen = 0
+        self.comm_echo_before = True
+        self.comm_last_state = ""
+
         self._build_ui()
         self._bind_keys()
+        self._apply_comm_config()
         self._update_screen(force=True)
-        self.root.after(16, self._tick)
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self.root.after(8, self._tick)
 
         if screenshot:
             # Demo automatica para verificar que la ventana se abre y capturar.
@@ -166,6 +179,12 @@ class TerminalGUI:
                         foreground="#d8e0e8")
         style.configure("TNotebook", background="#101418", borderwidth=0)
         style.configure("TNotebook.Tab", font=("Consolas", 9))
+        style.configure("TLabelframe", background="#101418",
+                        foreground="#d8e0e8")
+        style.configure("TLabelframe.Label", background="#101418",
+                        foreground="#8fa0b0", font=("Consolas", 9, "bold"))
+        style.configure("TRadiobutton", background="#101418",
+                        foreground="#d8e0e8")
 
         top = ttk.Frame(self.root, padding=(8, 6))
         top.pack(side=tk.TOP, fill=tk.X)
@@ -213,9 +232,10 @@ class TerminalGUI:
         # que esta le envia.  Es una comodidad del emulador, no una funcion
         # del BIOS.  Arranca activado para que al teclear se vea el texto.
         self.echo_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(top2, text="Eco local (host)", variable=self.echo_var,
-                        command=self._toggle_echo).pack(
-                            side=tk.LEFT, padx=(0, 8))
+        self.echo_check = ttk.Checkbutton(
+            top2, text="Eco local (host)", variable=self.echo_var,
+            command=self._toggle_echo)
+        self.echo_check.pack(side=tk.LEFT, padx=(0, 8))
         ttk.Button(top2, text="Reiniciar", command=self._reset).pack(
             side=tk.LEFT, padx=(0, 4))
         ttk.Button(top2, text="Conjuntos", command=self._show_charsets).pack(
@@ -250,6 +270,7 @@ class TerminalGUI:
         self._build_input_tab()
         self._build_key_tab()
         self._build_log_tab()
+        self._build_comm_tab()
 
         # --- barra de estado ------------------------------------------------
         status = ttk.Frame(self.root, padding=(8, 4))
@@ -391,6 +412,476 @@ class TerminalGUI:
         ttk.Button(row, text="Limpiar registros",
                    command=self._clear_logs).pack(side=tk.LEFT)
 
+    # -------------------------------------------------------- comunicaciones
+    def _build_comm_tab(self):
+        tab = ttk.Frame(self.notebook, padding=6)
+        self.notebook.add(tab, text="Comunicaciones")
+        self.comm_tab = tab
+
+        state_row = ttk.Frame(tab)
+        state_row.pack(fill=tk.X)
+        self.comm_dot = tk.Canvas(state_row, width=10, height=10,
+                                  bg="#101418", highlightthickness=0)
+        self.comm_dot.pack(side=tk.LEFT, padx=(0, 5))
+        self.comm_dot_id = self.comm_dot.create_oval(
+            1, 1, 9, 9, fill="#46525b", outline="")
+        self.comm_status_var = tk.StringVar(value="Sin conexion")
+        ttk.Label(state_row, textvariable=self.comm_status_var,
+                  style="Small.TLabel").pack(side=tk.LEFT)
+        self.comm_count_var = tk.StringVar(value="TX 0  RX 0")
+        ttk.Label(state_row, textvariable=self.comm_count_var,
+                  style="Small.TLabel").pack(side=tk.RIGHT)
+
+        kind_row = ttk.Frame(tab)
+        kind_row.pack(fill=tk.X, pady=(6, 2))
+        self.comm_kind_var = tk.StringVar(value="COM")
+        self.comm_kind_com = ttk.Radiobutton(
+            kind_row, text="COM", value="COM", variable=self.comm_kind_var,
+            command=self._comm_kind_changed)
+        self.comm_kind_com.pack(side=tk.LEFT, padx=(0, 10))
+        self.comm_kind_ws = ttk.Radiobutton(
+            kind_row, text="WebSocket", value="WS",
+            variable=self.comm_kind_var, command=self._comm_kind_changed)
+        self.comm_kind_ws.pack(side=tk.LEFT)
+
+        self.comm_frames = ttk.Frame(tab)
+        self.comm_frames.pack(fill=tk.X)
+
+        # --- COM ---------------------------------------------------------
+        self.comm_com_frame = ttk.LabelFrame(self.comm_frames,
+                                             text="Puerto COM", padding=4)
+        grid = ttk.Frame(self.comm_com_frame)
+        grid.pack(fill=tk.X)
+        ttk.Label(grid, text="Puerto").grid(row=0, column=0, sticky=tk.W)
+        self.comm_port_var = tk.StringVar()
+        self.comm_port_combo = ttk.Combobox(
+            grid, textvariable=self.comm_port_var, width=12)
+        self.comm_port_combo.grid(row=0, column=1, sticky="ew", padx=(4, 4))
+        self.comm_refresh_btn = ttk.Button(
+            grid, text="Actualizar", command=self._comm_refresh_ports)
+        self.comm_refresh_btn.grid(row=0, column=2, sticky="ew")
+
+        ttk.Label(grid, text="Velocidad").grid(row=1, column=0, sticky=tk.W,
+                                               pady=(4, 0))
+        self.comm_baud_var = tk.StringVar(value=str(DEFAULT_BAUD))
+        self.comm_baud_combo = ttk.Combobox(
+            grid, textvariable=self.comm_baud_var, width=8, state="readonly",
+            values=("300", "600", "1200", "2400", "4800", "9600"))
+        self.comm_baud_combo.grid(row=1, column=1, sticky="w", padx=(4, 4),
+                                  pady=(4, 0))
+        ttk.Label(grid, text="8N1 por defecto; XON/XOFF manual").grid(
+            row=1, column=2, sticky=tk.W, pady=(4, 0))
+
+        ttk.Label(grid, text="Bits").grid(row=2, column=0, sticky=tk.W,
+                                          pady=(4, 0))
+        self.comm_bits_var = tk.StringVar(value="8")
+        self.comm_bits_combo = ttk.Combobox(
+            grid, textvariable=self.comm_bits_var, width=4, state="readonly",
+            values=("8", "7"))
+        self.comm_bits_combo.grid(row=2, column=1, sticky="w", padx=(4, 4),
+                                  pady=(4, 0))
+        ttk.Label(grid, text="Datos").grid(row=2, column=2, sticky=tk.W,
+                                           pady=(4, 0))
+        ttk.Label(grid, text="Paridad").grid(row=3, column=0, sticky=tk.W,
+                                             pady=(4, 0))
+        self.comm_parity_var = tk.StringVar(value="N")
+        self.comm_parity_combo = ttk.Combobox(
+            grid, textvariable=self.comm_parity_var, width=4, state="readonly",
+            values=("N", "E", "O"))
+        self.comm_parity_combo.grid(row=3, column=1, sticky="w", padx=(4, 4),
+                                    pady=(4, 0))
+        ttk.Label(grid, text="N = sin paridad").grid(row=3, column=2,
+                                                     sticky=tk.W, pady=(4, 0))
+        ttk.Label(grid, text="Parada").grid(row=4, column=0, sticky=tk.W,
+                                            pady=(4, 0))
+        self.comm_stop_var = tk.StringVar(value="1")
+        self.comm_stop_combo = ttk.Combobox(
+            grid, textvariable=self.comm_stop_var, width=4, state="readonly",
+            values=("1", "2"))
+        self.comm_stop_combo.grid(row=4, column=1, sticky="w", padx=(4, 4),
+                                  pady=(4, 0))
+        ttk.Label(grid, text="El adaptador no toca el nucleo").grid(
+            row=4, column=2, sticky=tk.W, pady=(4, 0))
+        grid.columnconfigure(1, weight=1)
+
+        # --- WebSocket ---------------------------------------------------
+        self.comm_ws_frame = ttk.LabelFrame(self.comm_frames,
+                                            text="WebSocket", padding=4)
+        wgrid = ttk.Frame(self.comm_ws_frame)
+        wgrid.pack(fill=tk.X)
+        self.comm_role_var = tk.StringVar(value="client")
+        self.comm_role_client = ttk.Radiobutton(
+            wgrid, text="Cliente", value="client",
+            variable=self.comm_role_var, command=self._comm_role_changed)
+        self.comm_role_client.grid(row=0, column=0, sticky=tk.W)
+        self.comm_role_server = ttk.Radiobutton(
+            wgrid, text="Servidor", value="server",
+            variable=self.comm_role_var, command=self._comm_role_changed)
+        self.comm_role_server.grid(row=0, column=1, sticky=tk.W, padx=(10, 0))
+
+        self.comm_host_label = ttk.Label(wgrid, text="Host / IP")
+        self.comm_host_label.grid(row=1, column=0, sticky=tk.W, pady=(4, 0))
+        self.comm_host_var = tk.StringVar(value=DEFAULT_HOST)
+        self.comm_host_entry = ttk.Entry(
+            wgrid, textvariable=self.comm_host_var, width=18)
+        self.comm_host_entry.grid(row=1, column=1, columnspan=2, sticky="ew",
+                                  padx=(4, 0), pady=(4, 0))
+        ttk.Label(wgrid, text="Puerto").grid(row=2, column=0, sticky=tk.W,
+                                             pady=(4, 0))
+        self.comm_port_ws_var = tk.StringVar(value=str(DEFAULT_PORT))
+        self.comm_port_ws_spin = tk.Spinbox(
+            wgrid, from_=1, to=65535, width=7, textvariable=self.comm_port_ws_var)
+        self.comm_port_ws_spin.grid(row=2, column=1, sticky="w", padx=(4, 0),
+                                    pady=(4, 0))
+        ttk.Label(wgrid, text="Ruta").grid(row=2, column=2, sticky=tk.W,
+                                           padx=(8, 0), pady=(4, 0))
+        self.comm_path_var = tk.StringVar(value=DEFAULT_PATH)
+        self.comm_path_entry = ttk.Entry(
+            wgrid, textvariable=self.comm_path_var, width=10)
+        self.comm_path_entry.grid(row=2, column=3, sticky="ew", padx=(4, 0),
+                                  pady=(4, 0))
+        ttk.Label(wgrid, text="Token").grid(row=3, column=0, sticky=tk.W,
+                                            pady=(4, 0))
+        self.comm_token_var = tk.StringVar()
+        self.comm_token_entry = ttk.Entry(
+            wgrid, textvariable=self.comm_token_var, width=18, show="*")
+        self.comm_token_entry.grid(row=3, column=1, columnspan=3, sticky="ew",
+                                   padx=(4, 0), pady=(4, 0))
+
+        self.comm_tls_var = tk.BooleanVar(value=False)
+        self.comm_tls_check = ttk.Checkbutton(
+            wgrid, text="TLS (wss://)", variable=self.comm_tls_var,
+            command=self._comm_role_changed)
+        self.comm_tls_check.grid(row=4, column=0, columnspan=2, sticky=tk.W,
+                                 pady=(4, 0))
+        self.comm_verify_var = tk.BooleanVar(value=True)
+        self.comm_verify_check = ttk.Checkbutton(
+            wgrid, text="Verificar certificado (cliente)",
+            variable=self.comm_verify_var)
+        self.comm_verify_check.grid(row=4, column=2, columnspan=2, sticky=tk.W,
+                                    pady=(4, 0))
+
+        ttk.Label(wgrid, text="Cert. TLS").grid(row=5, column=0, sticky=tk.W,
+                                                pady=(4, 0))
+        self.comm_cert_var = tk.StringVar()
+        self.comm_cert_entry = ttk.Entry(
+            wgrid, textvariable=self.comm_cert_var, width=18)
+        self.comm_cert_entry.grid(row=5, column=1, columnspan=3, sticky="ew",
+                                  padx=(4, 0), pady=(4, 0))
+        ttk.Label(wgrid, text="Clave TLS").grid(row=6, column=0, sticky=tk.W,
+                                                pady=(4, 0))
+        self.comm_key_var = tk.StringVar()
+        self.comm_key_entry = ttk.Entry(
+            wgrid, textvariable=self.comm_key_var, width=18)
+        self.comm_key_entry.grid(row=6, column=1, columnspan=3, sticky="ew",
+                                 padx=(4, 0), pady=(4, 0))
+        self.comm_ws_hint_var = tk.StringVar()
+        ttk.Label(wgrid, textvariable=self.comm_ws_hint_var,
+                  style="Small.TLabel", wraplength=370,
+                  justify=tk.LEFT).grid(row=7, column=0, columnspan=4,
+                                        sticky=tk.W, pady=(5, 0))
+        wgrid.columnconfigure(1, weight=1)
+        wgrid.columnconfigure(3, weight=1)
+
+        # --- botones y registro -----------------------------------------
+        btn_row = ttk.Frame(tab)
+        btn_row.pack(fill=tk.X, pady=(5, 2))
+        self.comm_toggle_btn = ttk.Button(
+            btn_row, text="Conectar", command=self._comm_toggle)
+        self.comm_toggle_btn.pack(side=tk.LEFT)
+        ttk.Button(btn_row, text="Limpiar registro",
+                   command=self._comm_clear_log).pack(side=tk.LEFT, padx=(4, 0))
+
+        ttk.Label(tab, text="Registro de conexion:",
+                  style="Small.TLabel").pack(anchor=tk.W, pady=(4, 1))
+        self.comm_log_text = scrolledtext.ScrolledText(
+            tab, height=8, width=50, font=("Consolas", 9),
+            bg="#0a0d10", fg="#c8d8e8", insertbackground="#c8d8e8")
+        self.comm_log_text.pack(fill=tk.BOTH, expand=True)
+
+        self.comm_note_var = tk.StringVar(
+            value="COM y WebSocket son excluyentes. Al conectar se desactiva "
+                  "el eco local y se restaura al desconectar. La terminal no "
+                  "se reinicia. Sin transporte, el emulador sigue igual.")
+        ttk.Label(tab, textvariable=self.comm_note_var, style="Small.TLabel",
+                  wraplength=390, justify=tk.LEFT).pack(anchor=tk.W,
+                                                        pady=(6, 0))
+
+        self._comm_kind_changed()
+        self._comm_role_changed()
+        self._comm_refresh_ports()
+        self._comm_update()
+
+    def _comm_kind_changed(self):
+        if self.comm_kind_var.get() == "COM":
+            self.comm_ws_frame.pack_forget()
+            self.comm_com_frame.pack(fill=tk.X)
+        else:
+            self.comm_com_frame.pack_forget()
+            self.comm_ws_frame.pack(fill=tk.X)
+
+    def _comm_role_changed(self):
+        server = self.comm_role_var.get() == "server"
+        self.comm_host_label.configure(
+            text="Escuchar en" if server else "Host / IP")
+        self.comm_ws_hint_var.set(
+            "Servidor: expone la linea del emulador y acepta un cliente. "
+            "Use 127.0.0.1 para local o 0.0.0.0 para LAN con token y TLS."
+            if server else
+            "Cliente: se conecta a otro emulador, ComBridge u host compatible. "
+            "La IP y el puerto son los del nodo remoto.")
+        if server:
+            self.comm_verify_check.state(["disabled"])
+        else:
+            self.comm_verify_check.state(["!disabled"])
+        if self.comm_tls_var.get() and server:
+            self.comm_cert_entry.state(["!disabled"])
+            self.comm_key_entry.state(["!disabled"])
+        else:
+            self.comm_cert_entry.state(["disabled"])
+            self.comm_key_entry.state(["disabled"])
+
+    def _comm_refresh_ports(self):
+        try:
+            ports = SerialLink.list_ports()
+        except Exception:
+            ports = []
+        values = [dev for dev, _ in ports]
+        self.comm_port_combo.configure(values=values)
+        if values and not self.comm_port_var.get():
+            self.comm_port_var.set(values[0])
+        if ports:
+            self._comm_log("Puertos: " + ", ".join(
+                "%s (%s)" % (d, desc) if desc else d for d, desc in ports))
+        else:
+            self._comm_log("No se encontraron puertos COM. Puede escribir "
+                           "el nombre a mano (por ejemplo COM3).")
+
+    def _comm_validate(self):
+        kind = self.comm_kind_var.get()
+        if kind == "COM":
+            port = self.comm_port_var.get().strip()
+            if not port:
+                raise CommError("indique un puerto COM")
+            try:
+                baud = int(self.comm_baud_var.get())
+                bits = int(self.comm_bits_var.get())
+                stop = int(self.comm_stop_var.get())
+            except ValueError:
+                raise CommError("velocidad, bits o parada no validos")
+            if not (300 <= baud <= 9600):
+                raise CommError("la velocidad debe estar entre 300 y 9600")
+            if bits not in (7, 8):
+                raise CommError("los bits de datos deben ser 7 u 8")
+            if stop not in (1, 2):
+                raise CommError("los bits de parada deben ser 1 o 2")
+            parity = self.comm_parity_var.get().upper()[:1]
+            if parity not in ("N", "E", "O"):
+                raise CommError("paridad no valida")
+            return dict(kind="COM", port=port, baud=baud, bits=bits,
+                        parity=parity, stop=stop)
+        host = self.comm_host_var.get().strip()
+        if not host:
+            raise CommError("indique la IP o el nombre del host")
+        try:
+            port = int(self.comm_port_ws_var.get())
+        except ValueError:
+            raise CommError("puerto WebSocket no valido")
+        if not (1 <= port <= 65535):
+            raise CommError("el puerto debe estar entre 1 y 65535")
+        path = self.comm_path_var.get().strip() or DEFAULT_PATH
+        if not path.startswith("/"):
+            path = "/" + path
+        role = self.comm_role_var.get()
+        tls = bool(self.comm_tls_var.get())
+        cert = self.comm_cert_var.get().strip()
+        key = self.comm_key_var.get().strip()
+        if role == "server" and tls and (not cert or not key):
+            raise CommError("para TLS en servidor indique certificado y clave")
+        return dict(kind="WS", role=role, host=host, port=port, path=path,
+                    token=self.comm_token_var.get(), tls=tls,
+                    cert=cert, key=key,
+                    verify=bool(self.comm_verify_var.get()))
+
+    def _comm_toggle(self):
+        if self.comm.is_running():
+            self._comm_disconnect()
+        else:
+            self._comm_connect()
+
+    def _comm_connect(self):
+        try:
+            cfg = self._comm_validate()
+        except CommError as exc:
+            self._comm_log("Error: %s" % exc)
+            return
+
+        # Guardar el eco y desactivarlo mientras dure la conexion.
+        self.comm_echo_before = bool(self.echo_var.get())
+        self.echo_var.set(False)
+        self.vm.set_host_echo(False)
+        self.echo_check.state(["disabled"])
+
+        try:
+            if cfg["kind"] == "COM":
+                self.comm.connect_serial(
+                    cfg["port"], cfg["baud"], cfg["bits"],
+                    cfg["parity"], cfg["stop"])
+            elif cfg["role"] == "client":
+                self.comm.connect_ws_client(
+                    cfg["host"], cfg["port"], cfg["path"], cfg["token"],
+                    cfg["tls"], cfg["verify"])
+            else:
+                self.comm.connect_ws_server(
+                    cfg["host"], cfg["port"], cfg["path"], cfg["token"],
+                    cfg["tls"], cfg["cert"] or None, cfg["key"] or None)
+        except Exception as exc:
+            self.vm.set_host_echo(self.comm_echo_before)
+            self.echo_var.set(self.comm_echo_before)
+            self.echo_check.state(["!disabled"])
+            self._comm_log("No se pudo conectar: %s" % exc)
+            self._comm_update()
+            return
+
+        # No reenviar lo que la terminal transmitio antes de conectar.
+        self.comm_tx_seen = len(self.vm.uart_tx)
+        self._comm_log("Conectando: %s" % self.comm.kind)
+        self._comm_set_controls(False)
+        self._comm_update()
+
+    def _comm_disconnect(self):
+        if self.comm.is_running():
+            self._comm_log("Desconectando...")
+            self.comm.disconnect()
+        self.vm.set_host_echo(self.comm_echo_before)
+        self.echo_var.set(self.comm_echo_before)
+        self.echo_check.state(["!disabled"])
+        self._comm_set_controls(True)
+        self._comm_update()
+
+    def _comm_set_controls(self, enabled):
+        state = "!disabled" if enabled else "disabled"
+        for w in (self.comm_kind_com, self.comm_kind_ws,
+                  self.comm_role_client, self.comm_role_server,
+                  self.comm_refresh_btn, self.comm_tls_check):
+            try:
+                w.state([state])
+            except tk.TclError:
+                pass
+        for w in (self.comm_port_combo, self.comm_baud_combo,
+                  self.comm_bits_combo, self.comm_parity_combo,
+                  self.comm_stop_combo, self.comm_host_entry,
+                  self.comm_port_ws_spin, self.comm_path_entry,
+                  self.comm_token_entry, self.comm_cert_entry,
+                  self.comm_key_entry):
+            try:
+                w.configure(state="normal" if enabled else "disabled")
+            except tk.TclError:
+                pass
+        if enabled:
+            self.comm_baud_combo.configure(state="readonly")
+            self.comm_bits_combo.configure(state="readonly")
+            self.comm_parity_combo.configure(state="readonly")
+            self.comm_stop_combo.configure(state="readonly")
+            self._comm_role_changed()
+        else:
+            self.comm_verify_check.state(["disabled"])
+            self.comm_cert_entry.state(["disabled"])
+            self.comm_key_entry.state(["disabled"])
+
+    def _comm_update(self):
+        status = self.comm.status_text()
+        self.comm_status_var.set(status)
+        tx, rx = self.comm.counters()
+        self.comm_count_var.set("TX %d  RX %d" % (tx, rx))
+        running = self.comm.is_running()
+        self.comm_toggle_btn.configure(
+            text="Desconectar" if running else "Conectar")
+        color = "#46525b"
+        if self.comm.is_open():
+            color = "#22c55e"
+        elif running:
+            color = "#f3c56a"
+        try:
+            self.comm_dot.itemconfigure(self.comm_dot_id, fill=color)
+        except tk.TclError:
+            pass
+
+    def _comm_log(self, message):
+        stamp = time.strftime("%H:%M:%S")
+        self.comm_log_text.insert(tk.END, "[%s] %s\n" % (stamp, message))
+        self.comm_log_text.see(tk.END)
+        # Limitar el registro para que no crezca sin control.
+        try:
+            lines = int(self.comm_log_text.index("end-1c").split(".")[0])
+            if lines > 500:
+                self.comm_log_text.delete("1.0", "120.0")
+        except (tk.TclError, ValueError):
+            pass
+
+    def _comm_clear_log(self):
+        self.comm_log_text.delete("1.0", tk.END)
+
+    def _comm_poll(self):
+        data, events = self.comm.poll()
+        for ev in events:
+            self._comm_log(ev.line())
+            if (ev.kind == "status" and
+                    ("Conectado" in ev.message or
+                     "Cliente conectado" in ev.message)):
+                # Al abrir un enlace nuevo no se reproduce el TX anterior.
+                self.comm_tx_seen = len(self.vm.uart_tx)
+        if data:
+            if len(self.host_queue) + len(data) > 65536:
+                self._comm_log("RX descartado: cola del host llena (%d bytes)"
+                               % len(data))
+            else:
+                self.host_queue.extend(data)
+
+        if self.comm.is_open():
+            tx = self.vm.uart_tx
+            if len(tx) < self.comm_tx_seen:
+                self.comm_tx_seen = 0
+            if len(tx) > self.comm_tx_seen:
+                chunk = bytes(tx[self.comm_tx_seen:self.comm_tx_seen + 256])
+                if self.comm.send(chunk):
+                    self.comm_tx_seen += len(chunk)
+
+        if self.comm.link is not None and not self.comm.is_running():
+            self._comm_log("El transporte se detuvo: %s"
+                           % self.comm.status_text())
+            self._comm_disconnect()
+        self._comm_update()
+
+    def _apply_comm_config(self):
+        cfg = self.comm_config
+        if not cfg:
+            return
+        kind = str(cfg.get("kind") or "COM").upper()
+        if kind == "WS":
+            self.comm_kind_var.set("WS")
+            self.comm_role_var.set(str(cfg.get("role") or "client"))
+            self.comm_host_var.set(str(cfg.get("host") or DEFAULT_HOST))
+            self.comm_port_ws_var.set(str(cfg.get("port") or DEFAULT_PORT))
+            self.comm_path_var.set(str(cfg.get("path") or DEFAULT_PATH))
+            self.comm_token_var.set(str(cfg.get("token") or ""))
+            self.comm_tls_var.set(bool(cfg.get("tls")))
+            if cfg.get("verify") is not None:
+                self.comm_verify_var.set(bool(cfg.get("verify")))
+            self.comm_cert_var.set(str(cfg.get("cert") or ""))
+            self.comm_key_var.set(str(cfg.get("key") or ""))
+        else:
+            self.comm_kind_var.set("COM")
+            self.comm_port_var.set(str(cfg.get("port") or ""))
+            self.comm_baud_var.set(str(cfg.get("baud") or DEFAULT_BAUD))
+            self.comm_bits_var.set(str(cfg.get("bits") or 8))
+            self.comm_parity_var.set(str(cfg.get("parity") or "N"))
+            self.comm_stop_var.set(str(cfg.get("stop") or 1))
+        self._comm_kind_changed()
+        self._comm_role_changed()
+        if cfg.get("connect"):
+            self.root.after(300, self._comm_connect)
+
     # ------------------------------------------------------------- teclado
     def _bind_keys(self):
         self.screen_canvas.bind("<KeyPress>", self._on_key)
@@ -516,6 +1007,11 @@ class TerminalGUI:
         self.vm.caps_lock = bool(self.caps_var.get())
 
     def _toggle_echo(self):
+        if self.comm.is_running():
+            # El eco local se desactiva mientras hay un host externo.
+            self.echo_var.set(False)
+            self.vm.set_host_echo(False)
+            return
         self.vm.set_host_echo(bool(self.echo_var.get()))
 
     def _show_charsets(self):
@@ -544,6 +1040,7 @@ class TerminalGUI:
         self.vm.boot()
         self.vm.set_variant(self.variant)
         self.host_queue.clear()
+        self.comm_tx_seen = 0
         self.flow_stopped = False
         self.tx_seen = 0
         self.rx_seen = 0
@@ -571,6 +1068,9 @@ class TerminalGUI:
             self.frame_accum -= period
             frames += 1
 
+        # Comunicaciones externas: recibir, enviar y actualizar estado.
+        self._comm_poll()
+
         # Alimentar la UART respetando el flujo.
         self._feed_host()
         self.vm.pump(self.cycles_per_frame)
@@ -583,7 +1083,7 @@ class TerminalGUI:
         self._drain_logs()
         self._update_screen()
         self._update_status()
-        self.root.after(16, self._tick)
+        self.root.after(8, self._tick)
 
     def _feed_host(self):
         # Red de seguridad del host: si el terminal envio XOFF y el XON se
@@ -596,9 +1096,11 @@ class TerminalGUI:
                 self.flow_stopped = False
             else:
                 return
+        # 8 bytes cada 8 ms equivalen a 1000 B/s, suficiente para 9600
+        # baudios (960 B/s) sin bloquear el bucle de Tkinter.
         sent = 0
-        while (self.host_queue and sent < 4 and
-               len(self.vm.uart_rx) < 8):
+        while (self.host_queue and sent < 8 and
+               len(self.vm.uart_rx) < 16):
             b = self.host_queue.pop(0)
             self.vm.send_async(bytes([b]))
             sent += 1
@@ -758,7 +1260,19 @@ class TerminalGUI:
             print("No se pudo capturar:", exc)
         finally:
             self.running = False
+            try:
+                self.comm.disconnect()
+            except Exception:
+                pass
             self.root.destroy()
+
+    def _on_close(self):
+        self.running = False
+        try:
+            self.comm.disconnect()
+        except Exception:
+            pass
+        self.root.destroy()
 
 
 def main():
@@ -770,11 +1284,47 @@ def main():
     ap.add_argument("--scale", type=int, default=1, choices=(1, 2, 3))
     ap.add_argument("--screenshot", default=None,
                     help="abre la ventana, ejecuta una demo y guarda una captura")
+    ap.add_argument("--com", default=None,
+                    help="preselecciona un puerto COM (por ejemplo COM3)")
+    ap.add_argument("--baud", type=int, default=DEFAULT_BAUD,
+                    help="velocidad del puerto COM (300-9600)")
+    ap.add_argument("--ws", default=None,
+                    help="preselecciona un WebSocket cliente: ws://host:puerto/ruta")
+    ap.add_argument("--ws-server", default=None,
+                    help="preselecciona un servidor WebSocket: host:puerto[/ruta]")
+    ap.add_argument("--token", default="",
+                    help="token del WebSocket (opcional)")
+    ap.add_argument("--tls-cert", default="",
+                    help="certificado TLS para el servidor WebSocket")
+    ap.add_argument("--tls-key", default="",
+                    help="clave TLS para el servidor WebSocket")
+    ap.add_argument("--connect", action="store_true",
+                    help="conecta el transporte preseleccionado al arrancar")
     args = ap.parse_args()
+
+    if args.com and (args.ws or args.ws_server):
+        ap.error("use --com o --ws/--ws-server, no ambos")
+    comm_config = None
+    if args.com:
+        comm_config = dict(kind="COM", port=args.com, baud=args.baud,
+                           connect=args.connect)
+    elif args.ws:
+        host, port, path, tls = parse_ws_uri(args.ws)
+        comm_config = dict(kind="WS", role="client", host=host, port=port,
+                           path=path, tls=tls, token=args.token,
+                           connect=args.connect)
+    elif args.ws_server:
+        text = args.ws_server if "://" in args.ws_server else "ws://" + args.ws_server
+        host, port, path, tls = parse_ws_uri(text)
+        comm_config = dict(kind="WS", role="server", host=host, port=port,
+                           path=path, tls=tls, token=args.token,
+                           cert=args.tls_cert, key=args.tls_key,
+                           connect=args.connect)
 
     root = tk.Tk()
     app = TerminalGUI(root, variant=args.variant, phosphor=args.phosphor,
-                      scale=args.scale, screenshot=args.screenshot)
+                      scale=args.scale, screenshot=args.screenshot,
+                      comm_config=comm_config)
     root.deiconify()
     root.lift()
     try:
