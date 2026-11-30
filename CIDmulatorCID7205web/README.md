@@ -30,12 +30,17 @@ El BIOS es de 2 KB pero queda espacio de otros 2 KB que podían haber sido usado
 
 ## 1. Cómo abrirlo
 
-Doble clic en `CM7213.html`, o arrástralo a cualquier navegador moderno.
-También funciona servido por HTTP.
+Doble clic en `CIDmulatorCID7205_5.html`, o arrástralo a cualquier navegador
+moderno. También funciona servido por HTTP. `_1`–`_4` quedan congeladas como
+referencia; `_5` añade el panel de comunicaciones **WebSocket / Web Serial**
+sin cambiar el núcleo. Sin transporte seleccionado se comporta igual que `_4`.
 
 No necesita instalación, conexión, CDN, archivos aparte ni permisos
-especiales. Todo —HTML, CSS, JavaScript, núcleo Z80 y las dos ROM en
-base64— está dentro del archivo.
+especiales para el emulador base. Todo —HTML, CSS, JavaScript, núcleo Z80 y
+las dos ROM en base64— está dentro del archivo. **Web Serial** sí exige
+Chrome/Edge y servir la página por `http://localhost` o HTTPS; abrirla con
+doble clic (`file://`) sigue funcionando para el terminal y para WebSocket,
+pero el navegador no ofrece Web Serial en ese contexto.
 
 ## 2. Qué incluye
 
@@ -51,7 +56,7 @@ sobre un núcleo Z80 y emula los periféricos que el firmware usa.
 | Periféricos | 8275, 8279, 8251 y 8255, además de impresora y salida local. |
 | Teclado | 68 teclas visibles: 64 posiciones de matriz + Ctrl, Lock, Shift y Reset. |
 | Carcasa | Beige derivada del CID 7300, LEDs `ВНИМАНИЕ ALARM` y `СВЯЗЬ ENLACE`, placa `CM 7213` en la esquina derecha. |
-| Panel lateral | Controles del emulador, host virtual, registros, depuración y ayuda. |
+| Panel lateral | Controles del emulador, host virtual, comunicaciones, registros, depuración y ayuda. |
 
 Las dos ROM se decodifican con `atob` y se comprueba su SHA-256 al arrancar:
 
@@ -84,16 +89,19 @@ pertenecen a la matriz son **Ctrl**, **Lock**, **Shift** y **Reset**.
 
 * **Ctrl** y **Shift** del panel son interruptores fijos, como las casillas
   del emulador Python. Los del teclado físico del PC son momentáneos.
-* **Lock** conmuta el Caps Lock del terminal.
+  Mientras están activos, la tecla virtual se hunde y se tiñe de ámbar.
+* **Lock** conmuta el Caps Lock del terminal. La tecla se hunde y se tiñe de
+  ámbar mientras el bloqueo está activo, y da un pulso al conmutar.
 * **Reset** reinicia el hardware.
-* En **latino** manda el carácter real del teclado del PC: la interfaz busca
-  ese carácter en la tabla `07B6h` y envía el código y el Shift que le
-  corresponden. Por eso `1` escribe `1` y `Mayús+1` escribe `!`, aunque el
-  código interno de esa posición sea otro; AltGr también se respeta. En
-  **cirílico** se conserva la asignación posicional de las fotos, que es la
-  que usa la tabla `077Ah`. La correspondencia completa está en
-  `../docs/05_teclado.md`.
-* `Esc` = AP 2/ESC (código 0), `Tab` = TAB (1), `Retroceso` = ВЩ/BS (56),
+* En **latino** manda el carácter impreso en la tecla. Al pulsar una tecla
+  del PC se ilumina la tecla virtual que lleva ese carácter y se envía el
+  código y el Shift de la tabla `07B6h` que lo producen; al pulsar una tecla
+  virtual se emite su carácter impreso. Por eso `1` escribe `1` y `Mayús+1`
+  escribe `!`, aunque el código interno de esa posición sea otro; AltGr
+  también se respeta. En **cirílico** se conserva la asignación posicional
+  de las fotos, que es la que usa la tabla `077Ah`. La correspondencia
+  completa está en `../docs/05_teclado.md`.
+* `Esc` = AP 2/ESC (código 0), `Tab` = TAB (1), `Retroceso` = ВШ/BS (56),
   `Enter` = CR (58), `Supr` = ЗБ/DEL (59), `F1`–`F3` = PF1–PF3 (4–6),
   `Impr Pant` = ПЧ/COPY (8), `RePág`/`AvPág` = СБТ/SCR (3), flechas = 60–63.
 * El teclado virtual muestra siempre los rótulos de las fotos (cirílico
@@ -116,11 +124,11 @@ en la ayuda y en los títulos de las teclas:
 
 | Pestaña | Contenido |
 |---|---|
-| **Host** | Envío de texto Latin-1, envío hexadecimal, fila/columna (`ESC Y`), comandos rápidos, eco local, impresora. |
 | **Pantalla** | Variante, fósforo, zoom 1/2/3, líneas de barrido, cursor y sonido. |
-| **Teclado** | Ctrl/Shift/Lock, liberación de modificadores y referencia de códigos. |
-| **Registros** | UART TX, UART RX, impresora y salida local, con copia y limpieza. |
-| **Depuración** | Registros de la CPU, puertos, variables del BIOS, paso a paso, IRQ de video/teclado/UART y volcado de memoria. |
+| **Teclado** | Ctrl/Shift/Lock, liberación de modificadores, teclas especiales, comandos rápidos, control de cursor (`ESC Y`) y notas de la variante. |
+| **Host** | Envío de texto Latin-1, envío hexadecimal, eco local e impresora. |
+| **Comunicaciones** | Selector WebSocket / Web Serial / Sin conexión, conexión, estado, contadores y registro de tráfico. |
+| **Depuración** | UART TX, UART RX, impresora y salida local, con copia y limpieza; registros de la CPU, puertos, variables del BIOS, paso a paso, IRQ de video/teclado/UART y volcado de memoria. |
 | **Ayuda** | Uso, atajos, historia, arquitectura, certeza, sonido, expansión y licencia. |
 
 ### 4.3 Atajos
@@ -133,6 +141,62 @@ en la ayuda y en los títulos de las teclas:
 
 Los controles del panel se desenfocan después de usarlos para que el teclado
 siga enviando al terminal.
+
+### 4.4 Comunicaciones externas
+
+La pestaña **Comunicaciones** conecta la UART histórica con el exterior. Hay
+tres modos excluyentes: **WebSocket**, **Web Serial** y **Sin conexión**. Solo
+puede haber un transporte activo. Al conectar se desactiva el eco local y al
+desconectar —o si la conexión falla— se restaura el valor que tenía; los
+contadores TX/RX se reinician en cada conexión.
+
+**WebSocket (nodo remoto).** La web actúa como cliente. El otro extremo puede
+ser otro emulador en modo servidor, un ComBridge o un host compatible. Los
+campos son host o URL completa, puerto (`8766` por defecto), ruta (`/com`),
+token opcional y TLS. El protocolo es **JSON v1 con base64**: `hello`, `tx`,
+`rx`, `ping` y `pong`. Un servidor admite un solo cliente.
+
+**Web Serial (sin ComBridge).** La web abre directamente un adaptador
+USB-serie del equipo. Requiere Chrome o Edge de escritorio y una página
+servida por `http://localhost` o HTTPS; `file://` no ofrece esta API. Se elige
+el puerto en el diálogo del navegador y se configura la velocidad
+(**300–9600**, por defecto 9600), bits de datos, paridad y bits de parada
+(**8N1** por defecto). El control de flujo es manual: el BIOS sigue enviando
+XON/XOFF por la línea.
+
+Para el uso local sin ComBridge basta servir la carpeta:
+
+```bat
+python -m http.server 8000
+```
+
+y abrir `http://localhost:8000/CIDmulatorCID7205_5.html`. Para conectar con un
+COM real o con otro nodo:
+
+```bat
+:: GUI Python con COM local
+python emu_gui.py --com COM3 --baud 9600 --connect
+
+:: GUI Python como cliente WebSocket
+python emu_gui.py --ws ws://192.168.1.50:8766/com --token clave --connect
+
+:: GUI Python como servidor WebSocket
+python emu_gui.py --ws-server 0.0.0.0:8766/com --token clave --connect
+
+:: ComBridge: COM local, WebSocket y página servida
+python puente_com.py --port COM3 --baud 9600 --serve --open
+```
+
+La GUI de Python integra COM y WebSocket (cliente o servidor) en la misma
+ventana y la misma pestaña **Comunicaciones**. No existe un modo puerta
+COM↔WebSocket dentro del emulador: para unir un COM con la red se usa
+`puente_com.py`. El cable hacia el otro equipo es **null-modem/cruzado**
+(TXD↔RXD, RXD↔TXD, GND↔GND) si el adaptador es DTE.
+
+La integración WebSocket se probó contra ComBridge con `loop://`; Web Serial
+se probó con un puerto simulado y con la detección del navegador. La
+validación con un adaptador USB-serie físico y un cable null-modem queda
+pendiente de disponer del hardware.
 
 ## 5. Host virtual y eco
 
@@ -155,26 +219,32 @@ dibuja: es el comportamiento real sin host.
 
 ## 6. Pruebas
 
-Las 49 comprobaciones viven en `fuentes/pruebas.js` y se ejecutan **fuera del
-HTML entregable**, desde Node:
+Las 49 comprobaciones del núcleo viven en `fuentes/pruebas.js`; las 42 de
+comunicaciones, en `herramientas/probar_comunicaciones.js`. Todas se ejecutan
+**fuera del HTML entregable**, desde Node:
 
 ```bat
 node herramientas\probar_core.js
 node herramientas\probar_pruebas.js
 node herramientas\probar_teclado.js
+node herramientas\probar_comunicaciones.js
 ```
 
-`CM7213.html` no carga ni muestra la suite: no hay pestaña de pruebas ni
-parámetro `?test=1`. Resultado de referencia:
+El HTML publicado (`CIDmulatorCID7205_5.html`) no carga ni muestra la suite:
+no hay pestaña de pruebas ni parámetro `?test=1`. Resultado de referencia:
 
 ```text
 Arranque: PC=00D3h, SP=1080h, 62.130 instrucciones
 49 OK, 0 fallos
 teclado latino OK
+42 OK, 0 fallos   (comunicaciones)
 ```
 
 `probar_teclado.js` recorre los 95 caracteres imprimibles del ASCII y
 comprueba que cada uno sale por la UART con el código y el Shift correctos.
+`probar_comunicaciones.js` cubre base64, URL WebSocket, el controlador con un
+WebSocket falso y Web Serial con un puerto simulado: apertura, 8N1, escritura,
+cierre encadenado, contadores e invalidación de conexiones anteriores.
 
 ## 7. Construcción y auditoría
 
@@ -182,22 +252,33 @@ El HTML final se genera a partir de las fuentes:
 
 ```bat
 python herramientas\construir.py
-python herramientas\auditar.py
+python herramientas\auditar.py CIDmulatorCID7205_5.html
 ```
 
-`construir.py` inyecta CSS, Z80.js, las ROM en base64, el núcleo y la
-interfaz en `fuentes/plantilla.html`, y verifica el SHA-256 de las ROM. Las
-pruebas no se inyectan. `auditar.py` comprueba que no haya recursos externos,
-que las ROM estén incrustadas y que existan los elementos obligatorios, y
-rechaza los restos retirados (panel de pruebas, campos `PC`/`SP`/`INST.`,
-cuello del monitor, pie de la base y rótulo de expansión).
+`construir.py` inyecta CSS, Z80.js, las ROM en base64, el núcleo, el
+controlador de comunicaciones y la interfaz en `fuentes/plantilla.html`, y
+verifica el SHA-256 de las ROM. Las pruebas no se inyectan. `auditar.py`
+comprueba que no haya recursos externos, que las ROM estén incrustadas y que
+existan los elementos obligatorios —incluido el panel WebSocket/Web Serial—,
+y rechaza los restos retirados (panel de pruebas, campos `PC`/`SP`/`INST.`,
+cuello del monitor, pie de la base y rótulo de expansión). Acepta una ruta
+opcional; sin argumento audita `CM7213.html`.
 
-Estado de la última construcción:
+Estado de la versión publicada:
 
 ```text
-CM7213.html  233.306 bytes
-SHA-256      04E5D708B41C82BC37BEEB6B72E73776E219651F1E5901322DACDE80F8F5F660
+CIDmulatorCID7205_5.html  284.467 bytes
+SHA-256                   34C54CABBFCD1AF6D79576828CBDB8FF6BC8112F693F8BD9437692233C4D0835
 ```
+
+`_4` (238.904 bytes, SHA-256
+`B005B1D6EF62C4C9557AD5C76C8224BD0369B2242A9084ED3965388A882721C1`) queda
+congelada como versión anterior, igual que `_1` (232.922 bytes, SHA-256
+`3413B1F1…D543`), `_2` (238.805 bytes, SHA-256 `7E828511…7AD`) y `_3`
+(239.091 bytes, SHA-256 `80CB538A…A655`). `construir.py` sigue generando
+`CM7213.html` como nombre interno; el archivo versionado se copia y se audita
+antes de publicarlo. El plan y las decisiones de comunicaciones están en
+`../docs/11_puerto_com_adaptador.md`.
 
 ## 8. Modelo y limitaciones
 
@@ -227,7 +308,13 @@ Las afirmaciones históricas y técnicas se clasifican como **confirmadas**,
 
 ```text
 webemu_cm7213/
-  CM7213.html          entregable único
+  CIDmulatorCID7205_5.html  entregable publicado (WebSocket + Web Serial)
+  CIDmulatorCID7205_4.html  versión anterior congelada (panel reorganizado)
+  CIDmulatorCID7205_3.html  versión anterior (teclado y modificadores)
+  CIDmulatorCID7205_2.html  versión anterior congelada
+  CIDmulatorCID7205_1.html  versión anterior congelada
+  CIDmulatorCID7205.html    copia heredada (no se publica)
+  CM7213.html               salida interna de construir.py (no se publica)
   README.md            este documento
   ANALISIS_FACTIBILIDAD.md
   PLAN_TRABAJO.md
@@ -236,18 +323,22 @@ webemu_cm7213/
     estilo.css         carcasa, pantalla y panel
     z80.js             núcleo Z80 (MIT)
     emu.js             memoria, puertos y periféricos
+    comunicaciones.js  controlador WebSocket / Web Serial
     pruebas.js         las 49 comprobaciones
-    ui.js              interfaz y teclado
+    ui.js              interfaz, teclado y panel de comunicaciones
   herramientas/
     construir.py       genera CM7213.html
     auditar.py         auditoría de autocontención
     probar_core.js     arranque en Node
     probar_pruebas.js  suite en Node
     probar_teclado.js  mapa latino carácter -> tecla
+    probar_comunicaciones.js  base64, WebSocket y Web Serial simulados
 ```
 
-Solo `CM7213.html` es necesario para usar el emulador. `fuentes/` y
-`herramientas/` son material de desarrollo.
+Solo `CIDmulatorCID7205_5.html` es necesario para usar el emulador. `fuentes/`
+y `herramientas/` son material de desarrollo. El ComBridge y la GUI con COM
+están en `../emu_cm7213/` (`puente_com.py`, `emu_gui.py`,
+`comunicaciones.py`).
 
 ## 10. Licencia
 
