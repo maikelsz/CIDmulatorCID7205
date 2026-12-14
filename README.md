@@ -26,7 +26,6 @@ Las tres primeras generaciones documentadas son:
 | CID 702 | SM-7203 | 1978-1979 | 8080 / KR580IK80 | 20×72 | 2 KB | 160, latinos/cirílicos, seudo-gráficos 5×7; 7 colores, parpadeo, inversión |
 | CID 7220 | SM-1611 | 1981 | 8080 / KR580IK80 | 24×80 | 2 KB | 100, latinos/cirílicos 5×7, seudo-gráficos 7×9; color opcional; dos regiones |
 | CID 7205 | SM-7213 | 1983 | Z80 / U880 / KR1858VM1 | 24×80 | 2 KB | 112, latinos/cirílicos 5×7, seudo-gráficos 7x9 * |
-*datos del modelo simplificado para exportación.
 
 La CID 702 fue el primer terminal de video alfanumérico desarrollado y producido en masa en Cuba. Tres prototipos se construyeron a partir de 1977; en octubre de 1979 (o 1978, según algunas fuentes) superó las pruebas internacionales conjuntas y recibió la denominación SM-7203. Fue el primer producto tecnológico cubano exportado y utilizó controladores Intel 8275 y 8279.
 
@@ -38,8 +37,9 @@ Aquí se emula la versión de exportación simplificada, más barata, de la vide
 
 | Modelo completa | Modelo simplificado | Comentario |
 |---|---|---|
-| 80×24 | Sí | 24 filas de 80 columnas, VRAM de 1920 bytes |
+| 4 KB de ROM | Parcial | En el modelo simplficado son 2 KB ROM |
 | 2 KB de buffer | Sí | RAM total de 2 KB, 1920 bytes de VRAM |
+| 80×24 | Sí | 24 filas de 80 columnas, VRAM de 1920 bytes |
 | 5×7 en celda 8×8 | Sí | Glifo de 8×8, área activa 5×7, celda 8×10/12 |
 | Latinos + cirílicos | Sí | Dos bancos de 128 glifos; KOI-7 N2 en el banco 1 |
 | 64 gráficos | Sí | Códigos pseudográficos, compartidos por ambos bancos |
