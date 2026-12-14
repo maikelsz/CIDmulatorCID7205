@@ -37,7 +37,7 @@ Aquí se emula la versión de exportación simplificada, más barata, de la vide
 
 | Modelo completa | Modelo simplificado | Comentario |
 |---|---|---|
-| 4 KB de ROM | Parcial | En el modelo simplficado son 2 KB ROM |
+| 4 KB de ROM | Parcial | En el modelo simplificado son 2 KB ROM |
 | 2 KB de buffer | Sí | RAM total de 2 KB, 1920 bytes de VRAM |
 | 80×24 | Sí | 24 filas de 80 columnas, VRAM de 1920 bytes |
 | 5×7 en celda 8×8 | Sí | Glifo de 8×8, área activa 5×7, celda 8×10/12 |
