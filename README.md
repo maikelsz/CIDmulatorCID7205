@@ -37,8 +37,8 @@ Aquí se emula la versión de exportación simplificada, más barata, de la vide
 
 | Modelo completa | Modelo simplificado | Comentario |
 |---|---|---|
-| 4 KB de ROM | Parcial | En el modelo simplificado son 2 KB ROM |
-| 2 KB de RAM | Sí | 1920 bytes usados para video |
+| 4 KB ROM | Parcial | En el modelo simplificado son 2 KB ROM |
+| 2 KB RAM | Sí | 1920 bytes usados para video |
 | 80×24 | Sí | 24 filas de 80 columnas |
 | 5×7 en celda 8×8 | Sí | Glifo de 8×8, área activa 5×7, celda 8×10/12 |
 | Latinos + cirílicos | Sí | Dos bancos de 128 glifos; KOI-7 N2 en el banco 1 |
